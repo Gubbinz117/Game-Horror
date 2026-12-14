@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(Animator))]
 public class BloodstrikeDemo : MonoBehaviour
 {
-    const float Ease = 6f, MetresPerSpeed = 1.2f;
+    const float Ease = 6f, MetresPerSpeed = 0.7f;
     Animator animator;
     float speed;
     bool dead;

@@ -121,7 +121,7 @@ def key(frame, rots=None, locs=None, scales=None):
     applied before the rotation}. The Puddle bone is hidden (scale ~0) unless a scale is given."""
     rots, locs, scales = rots or {}, locs or {}, scales or {}
     for n, p in pb.items():
-        r = rots.get(n, (0, 0, 0)); l = locs.get(n, (0, 0.45, 0) if n == "Puddle" else (0, 0, 0))
+        r = rots.get(n, (0, 0, 0)); l = locs.get(n, (0, 0.0, 0) if n == "Puddle" else (0, 0, 0))
         sw = scales.get(n, (0.001, 0.001, 0.001) if n == "Puddle" else (1, 1, 1))
         Rw = Euler([math.radians(a) for a in r], "XYZ").to_matrix()
         p.rotation_quaternion = (RB[n].inverted() @ Rw @ RB[n]).to_quaternion()
@@ -171,7 +171,23 @@ def gait(amp, lean, bob, arm):
                  "Blob": (0, 0, 6 * S(2 * t))},
                 {"Pelvis": (0, 0, bob * abs(S(t)) - bob / 2)})
     return fn
-loop("Walk", 36, gait(28, 8, 0.03, 15), step=3)
+
+def walk(t):
+    ph = t / (2 * PI)
+    def leg(phi):                                   # -> (forward amount -1..1, foot lift 0..1)
+        phi %= 1.0
+        if phi < 0.45:                              # swing: lift, carry forward, set down
+            u = phi / 0.45; return -1 + 2 * u * u * (3 - 2 * u), math.sin(PI * u)
+        u = (phi - 0.45) / 0.55; return 1 - 2 * u, 0.0   # stance: planted, body travels over it
+    fa, la = leg(ph); fb, lb = leg(ph + 0.5); AMP = 24
+    return ({"Pelvis": (5 + 1.2 * S(2 * t), -3.5 * S(t), 3 * Cs(t)),
+             "ThighA": (-AMP * fa, 0, 0), "ShinA": (-AMP * 1.3 * la, 0, 0), "FootA": (AMP * 0.5 * fa, 0, 0),
+             "ThighB": (-AMP * fb, 0, 0), "ShinB": (-AMP * 1.3 * lb, 0, 0), "FootB": (AMP * 0.5 * fb, 0, 0),
+             "NeckL1": (6, 0, 0), "NeckR1": (6, 0, 0),
+             "HeadL": (4 * S(t + 1), 0, 9 * S(t + 0.5)), "HeadR": (4 * S(t + 3), 0, 9 * S(t + 2.9)),
+             "Arm1": (0, 0, 6 * S(t)), "Hand": (0, 0, 10 * S(t + 1)), "Blob": (0, 0, 3 * S(2 * t))},
+            {"Pelvis": (0, 0, -0.012 * Cs(2 * t))})
+loop("Walk", 72, walk, step=2)
 loop("Run", 24, gait(45, 22, 0.07, 30), step=2)
 
 # ---- one-shot helper
@@ -213,42 +229,35 @@ shot("Hit", [(1, *rest),
              (12, {"Pelvis": (-6, 0, 2), "HeadL": (-8, 0, 5), "HeadR": (-8, 0, -5)}, {"Pelvis": (0, 0.05, 0)}),
              (20, *rest)])
 
-# ---- Death: topple backwards, go limp, then melt flat into a spreading puddle of blood
-D_END = {"Root": (-90, 0, 0), "Pelvis": (-5, 0, 10), "HeadL": (-15, 0, 38), "HeadR": (-8, 0, -42),
-         "ThighA": (26, 0, 14), "ThighB": (-21, 0, -16), "ShinA": (18, 0, 0), "ShinB": (14, 0, 0),
-         "Arm1": (0, 0, 72), "Hand": (0, 0, 52)}
+# ---- Death: stays upright and melts straight down into a spreading puddle of blood
 P = lambda v: {"Puddle": (v, v, v)}
+Sq = lambda w, h, **kw: dict({"Root": (w, w, h)}, **kw)          # squash: width, height
+slump = lambda k: {"NeckL1": (25 * k, 0, 0), "NeckR1": (22 * k, 0, 0), "NeckL2": (20 * k, 0, 0), "NeckR2": (16 * k, 0, 0),
+                   "HeadL": (30 * k, 0, 14 * k), "HeadR": (26 * k, 0, -16 * k), "Pelvis": (6 * k, 0, 3 * k),
+                   "ThighA": (-8 * k, 0, 0), "ThighB": (8 * k, 0, 0), "ShinA": (14 * k, 0, 0), "ShinB": (12 * k, 0, 0),
+                   "Arm1": (0, 0, -30 * k), "Hand": (0, 0, -40 * k)}
 shot("Death", [(1, *rest),
-    (10, {"Pelvis": (-10, 0, 0), "HeadL": (-30, 0, 10), "HeadR": (-30, 0, -10)}, {"Pelvis": (0, 0.08, 0)}),
-    (30, {"Root": (-60, 0, 0), "Pelvis": (-10, 0, 8), "NeckL1": (-10, 0, 0), "NeckR1": (-10, 0, 0),
-          "HeadL": (-25, 0, 25), "HeadR": (-20, 0, -30), "ThighA": (20, 0, 10), "ThighB": (-15, 0, -12),
-          "Arm1": (0, 0, 60), "Hand": (0, 0, 40)}, {"Root": (0, 0, 0.18)}),
-    (55, dict(D_END, Root=(-88, 0, 0)), {"Root": (0, 0, 0.42)}, P(0.25)),
-    (75, D_END, {"Root": (0, 0, 0.42)}, P(0.5)),
-    (105, dict(D_END, Hand=(0, 0, 60), HeadL=(-12, 0, 42)), {"Root": (0, 0, 0.14)}, dict(P(0.9), Root=(1.35, 0.15, 1.15))),
-    (125, D_END, {"Root": (0, 0, 0.05)}, dict(P(1.05), Root=(1.65, 0.03, 0.9))),
-    (142, D_END, {"Root": (0, 0, 0.02)}, dict(P(1.12), Root=(1.2, 0.006, 0.25))),
-    (154, D_END, {"Root": (0, 0, 0.0)}, dict(P(1.12), Root=(0.5, 0.001, 0.03))),
-    (162, D_END, {"Root": (0, 0, 0.0)}, dict(P(1.12), Root=(0.001, 0.001, 0.001)))])
+    (10, slump(0.3), {"Pelvis": (0, 0, -0.04)}, dict(P(0.25))),
+    (30, slump(0.7), {"Pelvis": (0, 0, -0.1)}, dict(Sq(1.04, 0.82), **P(0.55))),
+    (46, slump(0.9), {}, dict(Sq(1.14, 0.68), **P(0.75))),
+    (62, slump(1.0), {}, dict(Sq(1.32, 0.44), **P(0.95))),
+    (80, slump(1.0), {}, dict(Sq(1.5, 0.24), **P(1.1))),
+    (96, slump(1.0), {}, dict(Sq(1.62, 0.1), **P(1.14))),
+    (110, slump(1.0), {}, dict(Sq(1.7, 0.03), **P(1.15))),
+    (122, slump(1.0), {}, dict(Sq(1.7, 0.001), **P(1.15)))])
 
-# ---- Spawn: a flat sheet bubbles up out of the puddle, inflates, crawls out on his limbs, then pushes upright
-S0 = dict(D_END, Root=(75, 0, 0))                       # starts prone (face forward), limp
-crawl = lambda arm, ta, tb, rootx, neck: {"Root": (rootx, 0, 0), "NeckL1": (-neck, 0, 0), "NeckR1": (-neck, 0, 0),
-        "NeckL2": (-neck * .45, 0, 0), "NeckR2": (-neck * .45, 0, 0), "HeadL": (-neck * .3, 0, 8), "HeadR": (-neck * .3, 0, -8),
-        "Arm1": (0, 0, arm), "Hand": (0, 0, arm * .6), "ThighA": (ta, 0, 0), "ThighB": (tb, 0, 0), "ShinA": (14, 0, 0), "ShinB": (14, 0, 0)}
+# ---- Spawn: the puddle bulges, then he forms straight up out of it, limbs pushing him clear
+S_EMPTY = Sq(1.7, 0.001, **P(1.15))
 shot("Spawn", [
-    (1, S0, {"Root": (0, 0.7, 0.0)}, dict(P(1.12), Root=(0.001, 0.001, 0.001))),
-    (10, S0, {"Root": (0, 0.7, 0.02)}, dict(P(1.12), Root=(0.5, 0.001, 0.03))),
-    (24, dict(S0, Hand=(0, 0, 70), HeadL=(-10, 0, 50)), {"Root": (0, 0.7, 0.04)}, dict(P(1.12), Root=(1.65, 0.03, 0.8))),
-    (40, crawl(-40, -30, -30, 72, 35), {"Root": (0, 0.65, 0.12)}, dict(P(1.12), Root=(1.3, 0.35, 1.1))),
-    (55, crawl(-70, -40, 10, 70, 55), {"Root": (0, 0.55, 0.30)}, P(1.1)),
-    (67, crawl(-20, 10, -40, 66, 55), {"Root": (0, 0.45, 0.30)}, P(1.05)),
-    (79, crawl(-75, -40, 10, 64, 55), {"Root": (0, 0.38, 0.30)}, P(0.98)),
-    (91, crawl(-25, 10, -40, 55, 50), {"Root": (0, 0.28, 0.28)}, P(0.9)),
-    (105, crawl(-45, -15, -15, 35, 30), {"Root": (0, 0.18, 0.20)}, P(0.75)),
-    (120, crawl(-20, -5, -5, 12, 10), {"Root": (0, 0.06, 0.05)}, P(0.5)),
-    (135, {}, {}, P(0.2)),
-    (150, {}, {}, None)])
+    (1, slump(1.0), {}, S_EMPTY),
+    (16, slump(1.0), {}, dict(Sq(1.7, 0.03), **P(1.15))),
+    (36, slump(0.95), {}, dict(Sq(1.55, 0.22), **P(1.12))),
+    (58, dict(slump(0.8), Arm1=(0, 0, -70), Hand=(0, 0, -50)), {}, dict(Sq(1.35, 0.5), **P(1.05))),
+    (80, dict(slump(0.45), Arm1=(0, 0, -20), Hand=(0, 0, -15)), {}, dict(Sq(1.14, 0.78), **P(0.85))),
+    (98, slump(0.18), {}, dict(Sq(1.03, 1.04), **P(0.55))),
+    (112, slump(0.05), {}, dict(Sq(1.0, 0.99), **P(0.25))),
+    (126, {}, {}, P(0.06)),
+    (134, {}, {}, None)])
 
 bpy.ops.object.mode_set(mode="OBJECT")
 print("actions:", [a.name for a in bpy.data.actions])

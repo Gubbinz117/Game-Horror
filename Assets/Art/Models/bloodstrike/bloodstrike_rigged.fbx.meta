@@ -65,7 +65,7 @@ ModelImporter:
       takeName: Armature|Death
       internalID: -982115091633673366
       firstFrame: 0
-      lastFrame: 161
+      lastFrame: 121
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -210,7 +210,7 @@ ModelImporter:
       takeName: Armature|Spawn
       internalID: -682236144924341708
       firstFrame: 0
-      lastFrame: 149
+      lastFrame: 133
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -239,7 +239,7 @@ ModelImporter:
       takeName: Armature|Walk
       internalID: 8349542763059015795
       firstFrame: 0
-      lastFrame: 36
+      lastFrame: 72
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
