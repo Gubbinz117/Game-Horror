@@ -30,11 +30,15 @@ BONES = {
     "NeckR2":  ("NeckR1",  (0.06, 0.13, -0.04), (0.13, 0.27, -0.10)),
     "HeadR":   ("NeckR2",  (0.13, 0.27, -0.10), (0.15, 0.46, -0.15)),
     "ThighA":  ("Pelvis",  (0, -0.02, -0.02), (0.18, -0.22, -0.02)),
-    "ShinA":   ("ThighA",  (0.18, -0.22, -0.02), (0.30, -0.38, -0.02)),
-    "FootA":   ("ShinA",   (0.30, -0.38, -0.02), (0.38, -0.47, -0.04)),
+    "ShinA":   ("ThighA",  (0.18, -0.22, -0.02), (0.24, -0.30, -0.02)),
+    "PasternA":("ShinA",   (0.24, -0.30, -0.02), (0.30, -0.38, -0.02)),
+    "FootA":   ("PasternA",(0.30, -0.38, -0.02), (0.38, -0.47, -0.04)),
+    "ToeA":    ("FootA",   (0.38, -0.47, -0.04), (0.41, -0.485, -0.09)),
     "ThighB":  ("Pelvis",  (0, -0.02, -0.02), (-0.17, -0.22, -0.02)),
-    "ShinB":   ("ThighB",  (-0.17, -0.22, -0.02), (-0.31, -0.38, -0.02)),
-    "FootB":   ("ShinB",   (-0.31, -0.38, -0.02), (-0.40, -0.47, -0.04)),
+    "ShinB":   ("ThighB",  (-0.17, -0.22, -0.02), (-0.25, -0.30, -0.02)),
+    "PasternB":("ShinB",   (-0.25, -0.30, -0.02), (-0.31, -0.38, -0.02)),
+    "FootB":   ("PasternB",(-0.31, -0.38, -0.02), (-0.40, -0.47, -0.04)),
+    "ToeB":    ("FootB",   (-0.40, -0.47, -0.04), (-0.43, -0.485, -0.09)),
     "Arm1":    ("NeckR1",  (0.08, 0.06, -0.02), (0.24, 0.15, -0.02)),
     "Hand":    ("Arm1",    (0.24, 0.15, -0.02), (0.38, 0.10, -0.02)),
     "Blob":    ("Root",    (0, -0.36, -0.05), (0, -0.47, -0.05)),
@@ -174,19 +178,26 @@ def gait(amp, lean, bob, arm):
 
 def walk(t):
     ph = t / (2 * PI)
-    def leg(phi):                                   # -> (forward amount -1..1, foot lift 0..1)
+    def leg(phi):                                   # -> forward -1..1, lift 0..1, push-off 0..1
         phi %= 1.0
-        if phi < 0.45:                              # swing: lift, carry forward, set down
-            u = phi / 0.45; return -1 + 2 * u * u * (3 - 2 * u), math.sin(PI * u)
-        u = (phi - 0.45) / 0.55; return 1 - 2 * u, 0.0   # stance: planted, body travels over it
-    fa, la = leg(ph); fb, lb = leg(ph + 0.5); AMP = 24
-    return ({"Pelvis": (5 + 1.2 * S(2 * t), -3.5 * S(t), 3 * Cs(t)),
-             "ThighA": (-AMP * fa, 0, 0), "ShinA": (-AMP * 1.3 * la, 0, 0), "FootA": (AMP * 0.5 * fa, 0, 0),
-             "ThighB": (-AMP * fb, 0, 0), "ShinB": (-AMP * 1.3 * lb, 0, 0), "FootB": (AMP * 0.5 * fb, 0, 0),
-             "NeckL1": (6, 0, 0), "NeckR1": (6, 0, 0),
-             "HeadL": (4 * S(t + 1), 0, 9 * S(t + 0.5)), "HeadR": (4 * S(t + 3), 0, 9 * S(t + 2.9)),
-             "Arm1": (0, 0, 6 * S(t)), "Hand": (0, 0, 10 * S(t + 1)), "Blob": (0, 0, 3 * S(2 * t))},
-            {"Pelvis": (0, 0, -0.012 * Cs(2 * t))})
+        if phi < 0.45:                              # swing: peel off, knee folds, foot carried forward, set down heel/toe first
+            u = phi / 0.45; return -1 + 2 * u * u * (3 - 2 * u), math.sin(PI * u), 0.0
+        u = (phi - 0.45) / 0.55                     # stance: planted, body travels over it, heel rises at the end
+        return 1 - 2 * u, 0.0, max(0.0, (u - 0.7) / 0.3)
+    def pose(pre, phi):
+        f, l, po = leg(phi); sw = {"ThighX": -AMP * f}
+        return {"Thigh" + pre: (-AMP * f, 0, 0),
+                "Shin" + pre: (46 * l + 7 * (1 - abs(f)) * (1 - l), 0, 0),          # knee folds up in swing, flexes under load
+                "Pastern" + pre: (-34 * l + 14 * po, 0, 0),                          # lower joint kicks the other way: zig-zag leg
+                "Foot" + pre: (AMP * 0.35 * f - 22 * l - 18 * po, 0, 0),             # toe-down lifting off, flat on landing
+                "Toe" + pre: (26 * l - 28 * po, 0, 0)}                               # toes trail, then grip and push
+    AMP = 26
+    rots = {"Pelvis": (5 + 1.2 * S(2 * t), -3.5 * S(t), 3 * Cs(t)),
+            "NeckL1": (6, 0, 0), "NeckR1": (6, 0, 0),
+            "HeadL": (4 * S(t + 1), 0, 9 * S(t + 0.5)), "HeadR": (4 * S(t + 3), 0, 9 * S(t + 2.9)),
+            "Arm1": (0, 0, 6 * S(t)), "Hand": (0, 0, 10 * S(t + 1)), "Blob": (0, 0, 3 * S(2 * t))}
+    rots.update(pose("A", ph)); rots.update(pose("B", ph + 0.5))
+    return rots, {"Pelvis": (0, 0, -0.012 * Cs(2 * t))}
 loop("Walk", 72, walk, step=2)
 loop("Run", 24, gait(45, 22, 0.07, 30), step=2)
 
