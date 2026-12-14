@@ -16,7 +16,6 @@ Your job is to **plan, decide, and check short results**. Everything else goes t
 | Judging images (quality, defects, picking best) | `tools/look.py` (local vision) | one line per image |
 | Many generations | one `tools/batch.py` job file | the summary lines |
 | Images, sprites, 3D | ComfyUI via `tools/comfy_run.py` | saved file paths |
-
 | Sound effects, ambience | Stable Audio Open via `tools/make_sounds_ai.py` (ComfyUI `workflows/audio_sfx.json`) | file names only |
 
 Rules:
