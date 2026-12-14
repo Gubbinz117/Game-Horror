@@ -9,7 +9,7 @@ Idle / Walk / Run / Attack / Roar / Hit / Death and exports an animated FBX for 
 
 Joint coords below are in the *original GLB* frame (height 1, centre 0); C() maps them to the FBX frame.
 """
-import bpy, sys, math
+import bpy, sys, math, random, bmesh
 from mathutils import Vector, Euler, Matrix
 
 argv = sys.argv[sys.argv.index("--") + 1:]
@@ -38,6 +38,7 @@ BONES = {
     "Arm1":    ("NeckR1",  (0.08, 0.06, -0.02), (0.24, 0.15, -0.02)),
     "Hand":    ("Arm1",    (0.24, 0.15, -0.02), (0.38, 0.10, -0.02)),
     "Blob":    ("Root",    (0, -0.36, -0.05), (0, -0.47, -0.05)),
+    "Puddle":  (None,      (0, -0.499, 0.019), (0, -0.45, 0.019)),     # un-parented: scaled 0 <-> 1 by Death / Spawn
 }
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -65,11 +66,48 @@ bpy.ops.object.mode_set(mode="OBJECT")
 bpy.ops.object.select_all(action="DESELECT")
 mesh.select_set(True); rig.select_set(True); bpy.context.view_layer.objects.active = rig
 bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+# the Puddle bone must only ever drive the puddle mesh: strip its share from the body and re-normalise
+pg = mesh.vertex_groups.get("Puddle")
+if pg:
+    pi = pg.index
+    leak = sum(1 for v in mesh.data.vertices if any(g.group == pi and g.weight > 0.02 for g in v.groups))
+    print("body vertices that had Puddle-bone weight (removed):", leak)
+    mesh.vertex_groups.remove(pg)
+    bpy.ops.object.select_all(action="DESELECT"); mesh.select_set(True); bpy.context.view_layer.objects.active = mesh
+    bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
+    bpy.context.view_layer.objects.active = rig
 vg = {v.name for v in mesh.vertex_groups}
-empty = [n for n in BONES if n not in vg]
+empty = [n for n in BONES if n not in vg and n != "Puddle"]
 print("weighted groups:", len(vg), "unweighted bones:", empty)
 unw = sum(1 for v in mesh.data.vertices if not any(g.weight > 0.001 for g in v.groups))
 print("vertices with no weight:", unw, "of", len(mesh.data.vertices))
+
+# ---------- blood puddle (own bone, hidden unless Death/Spawn scale it up)
+def make_puddle():
+    random.seed(7); ph = [random.random() * 6.28 for _ in range(4)]
+    seg, rings, R0 = 64, 8, 1.5
+    bm = bmesh.new(); centre = bm.verts.new((0, 0, 0.02)); rv = []
+    for i in range(1, rings + 1):
+        row = []
+        for k in range(seg):
+            th = 2 * math.pi * k / seg
+            Rth = R0 * (1 + 0.14 * math.sin(3 * th + ph[0]) + 0.09 * math.sin(5 * th + ph[1]) + 0.05 * math.sin(9 * th + ph[2]))
+            r = Rth * i / rings
+            row.append(bm.verts.new((r * math.cos(th), r * math.sin(th), 0.002 + 0.016 * (1 - (i / rings) ** 2))))
+        rv.append(row)
+    for k in range(seg): bm.faces.new((centre, rv[0][k], rv[0][(k + 1) % seg]))
+    for i in range(rings - 1):
+        for k in range(seg): bm.faces.new((rv[i][k], rv[i + 1][k], rv[i + 1][(k + 1) % seg], rv[i][(k + 1) % seg]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new("PuddleMesh"); bm.to_mesh(me); bm.free()
+    uvl = me.uv_layers.new(name="UVMap")
+    for l in me.loops:
+        v = me.vertices[l.vertex_index].co; uvl.data[l.index].uv = (v.x / 2.6 + 0.5, v.y / 2.6 + 0.5)
+    ob = bpy.data.objects.new("PuddleMesh", me); bpy.context.scene.collection.objects.link(ob)
+    mat = bpy.data.materials.new("Puddle"); mat.diffuse_color = (0.25, 0, 0, 1); me.materials.append(mat)
+    vg = ob.vertex_groups.new(name="Puddle"); vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
+    ob.parent = rig; ob.modifiers.new("Armature", "ARMATURE").object = rig
+make_puddle()
 
 # ---------- animation helpers
 bpy.context.view_layer.objects.active = rig
@@ -78,19 +116,24 @@ pb = rig.pose.bones
 for p in pb: p.rotation_mode = "QUATERNION"
 RB = {n: rig.data.bones[n].matrix_local.to_3x3() for n in BONES}      # rest orientation (armature space)
 
-def key(frame, rots=None, locs=None):
-    """rots: {bone: (rx,ry,rz) degrees about WORLD axes}; locs: {bone: (dx,dy,dz) metres, world axes}."""
-    rots, locs = rots or {}, locs or {}
+def key(frame, rots=None, locs=None, scales=None):
+    """rots: {bone: (rx,ry,rz) deg, WORLD axes}; locs: {bone: (dx,dy,dz) m}; scales: {bone: (sx,sy,sz) in rest-frame axes,
+    applied before the rotation}. The Puddle bone is hidden (scale ~0) unless a scale is given."""
+    rots, locs, scales = rots or {}, locs or {}, scales or {}
     for n, p in pb.items():
-        r = rots.get(n, (0, 0, 0)); l = locs.get(n, (0, 0, 0))
+        r = rots.get(n, (0, 0, 0)); l = locs.get(n, (0, 0.45, 0) if n == "Puddle" else (0, 0, 0))
+        sw = scales.get(n, (0.001, 0.001, 0.001) if n == "Puddle" else (1, 1, 1))
         Rw = Euler([math.radians(a) for a in r], "XYZ").to_matrix()
         p.rotation_quaternion = (RB[n].inverted() @ Rw @ RB[n]).to_quaternion()
         p.location = RB[n].inverted() @ Vector(l)
+        M = RB[n].inverted() @ Matrix.Diagonal(Vector(sw)) @ RB[n]
+        p.scale = (abs(M[0][0]), abs(M[1][1]), abs(M[2][2]))
         p.keyframe_insert("rotation_quaternion", frame=frame)
         p.keyframe_insert("location", frame=frame)
+        p.keyframe_insert("scale", frame=frame)
 
 def new_action(name):
-    for p in pb: p.rotation_quaternion = (1, 0, 0, 0); p.location = (0, 0, 0)
+    for p in pb: p.rotation_quaternion = (1, 0, 0, 0); p.location = (0, 0, 0); p.scale = (1, 1, 1)
     act = bpy.data.actions.new(name); act.use_fake_user = True
     rig.animation_data_create().action = act
     return act
@@ -134,7 +177,7 @@ loop("Run", 24, gait(45, 22, 0.07, 30), step=2)
 # ---- one-shot helper
 def shot(name, pose_list, last_hold=0):
     new_action(name)
-    for f, rots, locs in pose_list: key(f, rots, locs)
+    for it in pose_list: key(it[0], it[1], it[2], it[3] if len(it) > 3 else None)
     bpy.context.scene.frame_start = 1; bpy.context.scene.frame_end = pose_list[-1][0]
 
 rest = ({}, {})
@@ -170,18 +213,42 @@ shot("Hit", [(1, *rest),
              (12, {"Pelvis": (-6, 0, 2), "HeadL": (-8, 0, 5), "HeadR": (-8, 0, -5)}, {"Pelvis": (0, 0.05, 0)}),
              (20, *rest)])
 
-# ---- Death: topple backwards and go limp
+# ---- Death: topple backwards, go limp, then melt flat into a spreading puddle of blood
+D_END = {"Root": (-90, 0, 0), "Pelvis": (-5, 0, 10), "HeadL": (-15, 0, 38), "HeadR": (-8, 0, -42),
+         "ThighA": (26, 0, 14), "ThighB": (-21, 0, -16), "ShinA": (18, 0, 0), "ShinB": (14, 0, 0),
+         "Arm1": (0, 0, 72), "Hand": (0, 0, 52)}
+P = lambda v: {"Puddle": (v, v, v)}
 shot("Death", [(1, *rest),
-               (10, {"Pelvis": (-10, 0, 0), "HeadL": (-30, 0, 10), "HeadR": (-30, 0, -10)}, {"Pelvis": (0, 0.08, 0)}),
-               (30, {"Root": (-60, 0, 0), "Pelvis": (-10, 0, 8), "NeckL1": (-10, 0, 0), "NeckR1": (-10, 0, 0),
-                     "HeadL": (-25, 0, 25), "HeadR": (-20, 0, -30), "ThighA": (20, 0, 10), "ThighB": (-15, 0, -12),
-                     "Arm1": (0, 0, 60), "Hand": (0, 0, 40)}, {"Root": (0, 0, 0.18)}),
-               (55, {"Root": (-88, 0, 0), "Pelvis": (-6, 0, 10), "HeadL": (-18, 0, 35), "HeadR": (-10, 0, -40),
-                     "ThighA": (25, 0, 14), "ThighB": (-20, 0, -16), "ShinA": (18, 0, 0), "ShinB": (14, 0, 0),
-                     "Arm1": (0, 0, 70), "Hand": (0, 0, 50)}, {"Root": (0, 0, 0.42)}),
-               (75, {"Root": (-90, 0, 0), "Pelvis": (-5, 0, 10), "HeadL": (-15, 0, 38), "HeadR": (-8, 0, -42),
-                     "ThighA": (26, 0, 14), "ThighB": (-21, 0, -16), "ShinA": (18, 0, 0), "ShinB": (14, 0, 0),
-                     "Arm1": (0, 0, 72), "Hand": (0, 0, 52)}, {"Root": (0, 0, 0.42)})])
+    (10, {"Pelvis": (-10, 0, 0), "HeadL": (-30, 0, 10), "HeadR": (-30, 0, -10)}, {"Pelvis": (0, 0.08, 0)}),
+    (30, {"Root": (-60, 0, 0), "Pelvis": (-10, 0, 8), "NeckL1": (-10, 0, 0), "NeckR1": (-10, 0, 0),
+          "HeadL": (-25, 0, 25), "HeadR": (-20, 0, -30), "ThighA": (20, 0, 10), "ThighB": (-15, 0, -12),
+          "Arm1": (0, 0, 60), "Hand": (0, 0, 40)}, {"Root": (0, 0, 0.18)}),
+    (55, dict(D_END, Root=(-88, 0, 0)), {"Root": (0, 0, 0.42)}, P(0.25)),
+    (75, D_END, {"Root": (0, 0, 0.42)}, P(0.5)),
+    (105, dict(D_END, Hand=(0, 0, 60), HeadL=(-12, 0, 42)), {"Root": (0, 0, 0.14)}, dict(P(0.9), Root=(1.35, 0.15, 1.15))),
+    (125, D_END, {"Root": (0, 0, 0.05)}, dict(P(1.05), Root=(1.65, 0.03, 0.9))),
+    (142, D_END, {"Root": (0, 0, 0.02)}, dict(P(1.12), Root=(1.2, 0.006, 0.25))),
+    (154, D_END, {"Root": (0, 0, 0.0)}, dict(P(1.12), Root=(0.5, 0.001, 0.03))),
+    (162, D_END, {"Root": (0, 0, 0.0)}, dict(P(1.12), Root=(0.001, 0.001, 0.001)))])
+
+# ---- Spawn: a flat sheet bubbles up out of the puddle, inflates, crawls out on his limbs, then pushes upright
+S0 = dict(D_END, Root=(75, 0, 0))                       # starts prone (face forward), limp
+crawl = lambda arm, ta, tb, rootx, neck: {"Root": (rootx, 0, 0), "NeckL1": (-neck, 0, 0), "NeckR1": (-neck, 0, 0),
+        "NeckL2": (-neck * .45, 0, 0), "NeckR2": (-neck * .45, 0, 0), "HeadL": (-neck * .3, 0, 8), "HeadR": (-neck * .3, 0, -8),
+        "Arm1": (0, 0, arm), "Hand": (0, 0, arm * .6), "ThighA": (ta, 0, 0), "ThighB": (tb, 0, 0), "ShinA": (14, 0, 0), "ShinB": (14, 0, 0)}
+shot("Spawn", [
+    (1, S0, {"Root": (0, 0.7, 0.0)}, dict(P(1.12), Root=(0.001, 0.001, 0.001))),
+    (10, S0, {"Root": (0, 0.7, 0.02)}, dict(P(1.12), Root=(0.5, 0.001, 0.03))),
+    (24, dict(S0, Hand=(0, 0, 70), HeadL=(-10, 0, 50)), {"Root": (0, 0.7, 0.04)}, dict(P(1.12), Root=(1.65, 0.03, 0.8))),
+    (40, crawl(-40, -30, -30, 72, 35), {"Root": (0, 0.65, 0.12)}, dict(P(1.12), Root=(1.3, 0.35, 1.1))),
+    (55, crawl(-70, -40, 10, 70, 55), {"Root": (0, 0.55, 0.30)}, P(1.1)),
+    (67, crawl(-20, 10, -40, 66, 55), {"Root": (0, 0.45, 0.30)}, P(1.05)),
+    (79, crawl(-75, -40, 10, 64, 55), {"Root": (0, 0.38, 0.30)}, P(0.98)),
+    (91, crawl(-25, 10, -40, 55, 50), {"Root": (0, 0.28, 0.28)}, P(0.9)),
+    (105, crawl(-45, -15, -15, 35, 30), {"Root": (0, 0.18, 0.20)}, P(0.75)),
+    (120, crawl(-20, -5, -5, 12, 10), {"Root": (0, 0.06, 0.05)}, P(0.5)),
+    (135, {}, {}, P(0.2)),
+    (150, {}, {}, None)])
 
 bpy.ops.object.mode_set(mode="OBJECT")
 print("actions:", [a.name for a in bpy.data.actions])
