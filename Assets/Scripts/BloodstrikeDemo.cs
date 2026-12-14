@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(Animator))]
 public class BloodstrikeDemo : MonoBehaviour
 {
-    const float Ease = 6f, WalkMps = 0.4545f; // ground speed that matches the Walk clip (no foot sliding)
+    const float Ease = 6f, WalkMps = 0.3472f; // ground speed that matches the Walk clip (no foot sliding)
     Animator animator;
     float speed;
     bool dead;

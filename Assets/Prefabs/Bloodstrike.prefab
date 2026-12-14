@@ -60,6 +60,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: Bloodstrike
       objectReference: {fileID: 0}
+    - target: {fileID: 5001913941264603444, guid: d4804261e98610645adbe5ec1c63d0b9, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5001913941264603444, guid: d4804261e98610645adbe5ec1c63d0b9, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: f00fbeeed82e2f742b66c7833acac67d, type: 2}
     - target: {fileID: 7400094411332071062, guid: d4804261e98610645adbe5ec1c63d0b9, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1

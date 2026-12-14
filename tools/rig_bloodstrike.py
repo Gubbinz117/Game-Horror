@@ -42,6 +42,7 @@ BONES = {
     "Arm1":    ("NeckR1",  (0.08, 0.06, -0.02), (0.24, 0.15, -0.02)),
     "Hand":    ("Arm1",    (0.24, 0.15, -0.02), (0.38, 0.10, -0.02)),
     "Blob":    ("Root",    (0, -0.36, -0.05), (0, -0.47, -0.05)),
+    "Goo":     (None,      (0, -0.499, 0.019), (0, -0.45, 0.019)),     # un-parented: the standing blood blob in Spawn
     "Puddle":  (None,      (0, -0.499, 0.019), (0, -0.45, 0.019)),     # un-parented: scaled 0 <-> 1 by Death / Spawn
 }
 
@@ -69,19 +70,22 @@ bpy.ops.object.mode_set(mode="OBJECT")
 # ---------- skin
 bpy.ops.object.select_all(action="DESELECT")
 mesh.select_set(True); rig.select_set(True); bpy.context.view_layer.objects.active = rig
+for _n in ("Puddle", "Goo"): rig.data.bones[_n].use_deform = False      # keep helper bones out of the body's auto-weights
 bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-# the Puddle bone must only ever drive the puddle mesh: strip its share from the body and re-normalise
-pg = mesh.vertex_groups.get("Puddle")
-if pg:
-    pi = pg.index
-    leak = sum(1 for v in mesh.data.vertices if any(g.group == pi and g.weight > 0.02 for g in v.groups))
-    print("body vertices that had Puddle-bone weight (removed):", leak)
-    mesh.vertex_groups.remove(pg)
-    bpy.ops.object.select_all(action="DESELECT"); mesh.select_set(True); bpy.context.view_layer.objects.active = mesh
-    bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
-    bpy.context.view_layer.objects.active = rig
+for _n in ("Puddle", "Goo"): rig.data.bones[_n].use_deform = True
+# the Puddle / Goo bones must only ever drive their own meshes: strip their share from the body and re-normalise
+for gname in ("Puddle", "Goo"):
+    pg = mesh.vertex_groups.get(gname)
+    if pg:
+        pi = pg.index
+        leak = sum(1 for v in mesh.data.vertices if any(g.group == pi and g.weight > 0.02 for g in v.groups))
+        print("body vertices that had", gname, "weight (removed):", leak)
+        mesh.vertex_groups.remove(pg)
+bpy.ops.object.select_all(action="DESELECT"); mesh.select_set(True); bpy.context.view_layer.objects.active = mesh
+bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
+bpy.context.view_layer.objects.active = rig
 vg = {v.name for v in mesh.vertex_groups}
-empty = [n for n in BONES if n not in vg and n != "Puddle"]
+empty = [n for n in BONES if n not in vg and n not in ("Puddle", "Goo")]
 print("weighted groups:", len(vg), "unweighted bones:", empty)
 unw = sum(1 for v in mesh.data.vertices if not any(g.weight > 0.001 for g in v.groups))
 print("vertices with no weight:", unw, "of", len(mesh.data.vertices))
@@ -113,6 +117,40 @@ def make_puddle():
     ob.parent = rig; ob.modifiers.new("Armature", "ARMATURE").object = rig
 make_puddle()
 
+def make_goo():
+    """A tall lumpy blob of blood, about his height, wide enough to hide him. Driven by the Goo bone (scale 0 <-> 1)."""
+    random.seed(11); ph = [random.random() * 6.28 for _ in range(4)]
+    seg, rings, H, R = 48, 34, 2.35, 1.0
+    bm = bmesh.new(); base = bm.verts.new((0, 0, 0.01)); rv = []
+    for i in range(0, rings):
+        t = (i / rings) ** 1.7; z = 0.01 + H * t
+        col = max(0.0, 1 - (2 * t - 1) ** 2) ** 0.38                      # the column: rounded top
+        flare = 1.5 * math.exp(-t * 11)                                     # trumpet-shaped skirt that melts into the puddle (r=1.5 at the floor)
+        prof = col + flare
+        row = []
+        for k in range(seg):
+            th = 2 * math.pi * k / seg
+            lump = 1 + 0.07 * math.sin(3 * th + ph[0] + 7 * t) + 0.05 * math.sin(5 * th + ph[1] - 11 * t) + 0.03 * math.sin(8 * th + ph[2] + 5 * t)
+            if i == 0: lump = 1 + 0.14 * math.sin(3 * th + 1.3) + 0.09 * math.sin(5 * th + 2.1)   # edge wobble like the puddle's
+            row.append(bm.verts.new((R * prof * lump * math.cos(th), R * prof * lump * math.sin(th), z)))
+        rv.append(row)
+    top = bm.verts.new((0, 0, H))
+    for k in range(seg):
+        bm.faces.new((base, rv[0][(k + 1) % seg], rv[0][k])); bm.faces.new((top, rv[-1][k], rv[-1][(k + 1) % seg]))
+    for i in range(len(rv) - 1):
+        for k in range(seg): bm.faces.new((rv[i][k], rv[i][(k + 1) % seg], rv[i + 1][(k + 1) % seg], rv[i + 1][k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new("GooMesh"); bm.to_mesh(me); bm.free()
+    for poly in me.polygons: poly.use_smooth = True
+    uvl = me.uv_layers.new(name="UVMap")
+    for l in me.loops:
+        v = me.vertices[l.vertex_index].co; uvl.data[l.index].uv = (math.atan2(v.y, v.x) / 6.283 + 0.5, v.z / H)
+    ob = bpy.data.objects.new("GooMesh", me); bpy.context.scene.collection.objects.link(ob)
+    mat = bpy.data.materials.new("Goo"); mat.diffuse_color = (0.25, 0, 0, 1); me.materials.append(mat)
+    vg = ob.vertex_groups.new(name="Goo"); vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
+    ob.parent = rig; ob.modifiers.new("Armature", "ARMATURE").object = rig
+make_goo()
+
 # ---------- animation helpers
 bpy.context.view_layer.objects.active = rig
 bpy.ops.object.mode_set(mode="POSE")
@@ -125,8 +163,8 @@ def key(frame, rots=None, locs=None, scales=None):
     applied before the rotation}. The Puddle bone is hidden (scale ~0) unless a scale is given."""
     rots, locs, scales = rots or {}, locs or {}, scales or {}
     for n, p in pb.items():
-        r = rots.get(n, (0, 0, 0)); l = locs.get(n, (0, 0.0, 0) if n == "Puddle" else (0, 0, 0))
-        sw = scales.get(n, (0.001, 0.001, 0.001) if n == "Puddle" else (1, 1, 1))
+        r = rots.get(n, (0, 0, 0)); l = locs.get(n, (0, 0.0, 0) if n in ("Puddle", "Goo") else (0, 0, 0))
+        sw = scales.get(n, (0.001, 0.001, 0.001) if n in ("Puddle", "Goo") else (1, 1, 1))
         Rw = Euler([math.radians(a) for a in r], "XYZ").to_matrix()
         p.rotation_quaternion = (RB[n].inverted() @ Rw @ RB[n]).to_quaternion()
         p.location = RB[n].inverted() @ Vector(l)
@@ -181,29 +219,30 @@ def walk(t):
     a 2-bone IK (thigh + lower leg) finds the hip/knee angles; the hips dip on foot-strike and rise over the planted leg."""
     ph = t / (2 * PI)
     L1, L2, AH, HIP0 = 0.40, 0.32, 0.165, 0.96          # thigh, lower leg, ankle height on the floor, rest hip height (m)
-    STR, LIFT, DUTY = 0.30, 0.17, 0.55                  # half stride, foot lift, stance fraction
+    Z0, Z1, LIFT, DUTY, LEAN = 0.38, -0.12, 0.17, 0.60, 12      # foot lands AHEAD of the hip, never trails far behind; both feet planted 20% of the time                  # half stride, foot lift, stance fraction
     smooth = lambda u: u * u * (3 - 2 * u)
     def leg(phi):                                       # -> ankle (z, y) relative to ground/hip-origin, lift 0..1, push-off 0..1
         phi %= 1.0
         sw = 1 - DUTY
         if phi < sw:                                    # swing: peel off, rise, carry forward, set down
-            u = phi / sw; return (-STR + 2 * STR * smooth(u), AH + LIFT * math.sin(PI * u)), math.sin(PI * u), 0.0
+            u = phi / sw; return (Z1 + (Z0 - Z1) * smooth(u), AH + LIFT * math.sin(PI * u)), math.sin(PI * u), 0.0
         u = (phi - sw) / DUTY                           # stance: foot glued to floor, travelling back with the ground
-        return (STR - 2 * STR * u, AH), 0.0, max(0.0, (u - 0.75) / 0.25)
-    bob = 0.04 * Cs(4 * PI * (ph - 0.225))             # peaks over each planted leg, lowest at foot-strike
-    hip = 0.80 + bob
+        return (Z0 + (Z1 - Z0) * u, AH), 0.0, max(0.0, (u - 0.75) / 0.25)
+    bob = 0.04 * Cs(4 * PI * (ph - 0.2))             # peaks over each planted leg, lowest at foot-strike
+    hip = 0.76 + bob
     def solve(pre, phi):
         (z, y), l, po = leg(phi)
         dy = y - hip; d = min(math.hypot(z, dy), (L1 + L2) * 0.985)
         k = math.acos(max(-1, min(1, (d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2))))          # knee fold
         a1 = math.atan2(z, -dy) + math.atan2(L2 * math.sin(k), L1 + L2 * math.cos(k))        # hip swing
         a1d, kd = math.degrees(a1), math.degrees(k)
-        return {"Thigh" + pre: (-a1d, 0, 0),
+        return {"Thigh" + pre: (-a1d - LEAN, 0, 0),           # pelvis leans forward; thigh counter-rotates so the leg geometry is unchanged
+                
                 "Shin" + pre: (1.3 * kd, 0, 0), "Pastern" + pre: (-0.3 * kd, 0, 0),         # zig-zag lower leg
                 "Foot" + pre: (a1d - kd + 18 * po - 10 * l, 0, 0),                           # keeps the sole flat on the floor
                 "Toe" + pre: (24 * po, 0, 0)}
-    rots = {"Pelvis": (0, 1.5 * S(2 * t), 2.5 * Cs(2 * t + 1)),
-            "NeckL1": (10, 0, 2), "NeckR1": (10, 0, -2),
+    rots = {"Pelvis": (LEAN, 1.5 * S(2 * t), 2.5 * Cs(2 * t + 1)),
+            "NeckL1": (8, 0, 2), "NeckR1": (8, 0, -2),
             "HeadL": (4 * S(t + 1), 0, 8 * S(t + 0.5)), "HeadR": (4 * S(t + 3), 0, 8 * S(t + 2.9)),
             "Arm1": (0, 0, 5 * S(t)), "Hand": (0, 0, 8 * S(t + 1)), "Blob": (0, 0, 3 * S(2 * t))}
     rots.update(solve("A", ph)); rots.update(solve("B", ph + 0.5))
@@ -267,18 +306,25 @@ shot("Death", [(1, *rest),
     (110, slump(1.0), {}, dict(Sq(1.7, 0.03), **P(1.15))),
     (122, slump(1.0), {}, dict(Sq(1.7, 0.001), **P(1.15)))])
 
-# ---- Spawn: the puddle bulges, then he forms straight up out of it, limbs pushing him clear
-S_EMPTY = Sq(1.7, 0.001, **P(1.15))
+# ---- Spawn: a blood puddle swells, a blood blob about his height wells up out of it (he is hidden inside),
+#      then the blood flows down and drains into the puddle, revealing him standing.
+G = lambda x, y, z: {"Goo": (x, y, z)}
+HID = Sq(0.001, 0.001)
 shot("Spawn", [
-    (1, slump(1.0), {}, S_EMPTY),
-    (16, slump(1.0), {}, dict(Sq(1.7, 0.03), **P(1.15))),
-    (36, slump(0.95), {}, dict(Sq(1.55, 0.22), **P(1.12))),
-    (58, dict(slump(0.8), Arm1=(0, 0, -70), Hand=(0, 0, -50)), {}, dict(Sq(1.35, 0.5), **P(1.05))),
-    (80, dict(slump(0.45), Arm1=(0, 0, -20), Hand=(0, 0, -15)), {}, dict(Sq(1.14, 0.78), **P(0.85))),
-    (98, slump(0.18), {}, dict(Sq(1.03, 1.04), **P(0.55))),
-    (112, slump(0.05), {}, dict(Sq(1.0, 0.99), **P(0.25))),
-    (126, {}, {}, P(0.06)),
-    (134, {}, {}, None)])
+    (1,   {}, {}, dict(HID, **P(0.05))),
+    (14,  {}, {}, dict(HID, **P(0.9))),
+    (22,  {}, {}, dict(HID, **P(1.15), **G(0.9, 0.9, 0.03))),                        # the puddle swells into a low mound
+    (38,  {}, {}, dict(HID, **P(1.12), **G(0.95, 0.95, 0.4))),                       # the mound climbs, drawing blood in from the puddle
+    (52,  {}, {}, dict(HID, **P(1.1), **G(0.92, 0.92, 0.8))),
+    (64,  {}, {}, dict(HID, **P(1.08), **G(0.97, 0.97, 1.02))),
+    (66,  {}, {}, dict(HID, **P(1.08), **G(0.97, 0.97, 1.02))),
+    (68,  slump(0.35), {}, dict(Sq(1, 1), **P(1.08), **G(1.0, 1.0, 1.0))),           # body is now inside the blob
+    (80,  slump(0.35), {}, dict(Sq(1, 1), **P(1.1), **G(0.97, 0.97, 1.04))),         # wobble
+    (98,  slump(0.3), {}, dict(Sq(1, 1), **P(1.12), **G(1.0, 1.0, 0.62))),           # blood starts flowing back down into the puddle
+    (116, slump(0.15), {}, dict(Sq(1, 1), **P(1.18), **G(1.05, 1.05, 0.24))),
+    (132, {}, {}, dict(Sq(1, 1), **P(1.2), **G(1.1, 1.1, 0.05))),
+    (142, {}, {}, dict(Sq(1, 1), **P(1.2), **G(1.13, 1.13, 0.001))),                  # fully drained: he stands in the puddle
+    (160, {}, {}, dict(Sq(1, 1), **P(0.001)))])
 
 bpy.ops.object.mode_set(mode="OBJECT")
 print("actions:", [a.name for a in bpy.data.actions])
