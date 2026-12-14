@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(Animator))]
 public class BloodstrikeDemo : MonoBehaviour
 {
-    const float Ease = 6f, MetresPerSpeed = 0.7f;
+    const float Ease = 6f, WalkMps = 0.4545f; // ground speed that matches the Walk clip (no foot sliding)
     Animator animator;
     float speed;
     bool dead;
@@ -29,7 +29,7 @@ public class BloodstrikeDemo : MonoBehaviour
         if (kb.kKey.wasPressedThisFrame) { dead = !dead; animator.SetBool("Dead", dead); }
 
         if (speed > 0.05f && !dead)
-            transform.Translate(Vector3.forward * (speed * MetresPerSpeed * Time.deltaTime), Space.World);
+            transform.Translate(Vector3.forward * ((speed <= 1f ? speed * WalkMps : WalkMps + (speed - 1f) * 1.2f) * Time.deltaTime), Space.World);
     }
 
     void OnGUI() =>

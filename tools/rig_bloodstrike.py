@@ -177,27 +177,37 @@ def gait(amp, lean, bob, arm):
     return fn
 
 def walk(t):
+    """Planted-foot walk. Each ankle is placed on the floor and slides back at exactly the ground speed (no scuffing);
+    a 2-bone IK (thigh + lower leg) finds the hip/knee angles; the hips dip on foot-strike and rise over the planted leg."""
     ph = t / (2 * PI)
-    def leg(phi):                                   # -> forward -1..1, lift 0..1, push-off 0..1
+    L1, L2, AH, HIP0 = 0.40, 0.32, 0.165, 0.96          # thigh, lower leg, ankle height on the floor, rest hip height (m)
+    STR, LIFT, DUTY = 0.30, 0.17, 0.55                  # half stride, foot lift, stance fraction
+    smooth = lambda u: u * u * (3 - 2 * u)
+    def leg(phi):                                       # -> ankle (z, y) relative to ground/hip-origin, lift 0..1, push-off 0..1
         phi %= 1.0
-        if phi < 0.45:                              # swing: peel off, knee folds, foot carried forward, set down heel/toe first
-            u = phi / 0.45; return -1 + 2 * u * u * (3 - 2 * u), math.sin(PI * u), 0.0
-        u = (phi - 0.45) / 0.55                     # stance: planted, body travels over it, heel rises at the end
-        return 1 - 2 * u, 0.0, max(0.0, (u - 0.7) / 0.3)
-    def pose(pre, phi):
-        f, l, po = leg(phi); sw = {"ThighX": -AMP * f}
-        return {"Thigh" + pre: (-AMP * f, 0, 0),
-                "Shin" + pre: (46 * l + 7 * (1 - abs(f)) * (1 - l), 0, 0),          # knee folds up in swing, flexes under load
-                "Pastern" + pre: (-34 * l + 14 * po, 0, 0),                          # lower joint kicks the other way: zig-zag leg
-                "Foot" + pre: (AMP * 0.35 * f - 22 * l - 18 * po, 0, 0),             # toe-down lifting off, flat on landing
-                "Toe" + pre: (26 * l - 28 * po, 0, 0)}                               # toes trail, then grip and push
-    AMP = 26
-    rots = {"Pelvis": (5 + 1.2 * S(2 * t), -3.5 * S(t), 3 * Cs(t)),
-            "NeckL1": (6, 0, 0), "NeckR1": (6, 0, 0),
-            "HeadL": (4 * S(t + 1), 0, 9 * S(t + 0.5)), "HeadR": (4 * S(t + 3), 0, 9 * S(t + 2.9)),
-            "Arm1": (0, 0, 6 * S(t)), "Hand": (0, 0, 10 * S(t + 1)), "Blob": (0, 0, 3 * S(2 * t))}
-    rots.update(pose("A", ph)); rots.update(pose("B", ph + 0.5))
-    return rots, {"Pelvis": (0, 0, -0.012 * Cs(2 * t))}
+        sw = 1 - DUTY
+        if phi < sw:                                    # swing: peel off, rise, carry forward, set down
+            u = phi / sw; return (-STR + 2 * STR * smooth(u), AH + LIFT * math.sin(PI * u)), math.sin(PI * u), 0.0
+        u = (phi - sw) / DUTY                           # stance: foot glued to floor, travelling back with the ground
+        return (STR - 2 * STR * u, AH), 0.0, max(0.0, (u - 0.75) / 0.25)
+    bob = 0.04 * Cs(4 * PI * (ph - 0.225))             # peaks over each planted leg, lowest at foot-strike
+    hip = 0.80 + bob
+    def solve(pre, phi):
+        (z, y), l, po = leg(phi)
+        dy = y - hip; d = min(math.hypot(z, dy), (L1 + L2) * 0.985)
+        k = math.acos(max(-1, min(1, (d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2))))          # knee fold
+        a1 = math.atan2(z, -dy) + math.atan2(L2 * math.sin(k), L1 + L2 * math.cos(k))        # hip swing
+        a1d, kd = math.degrees(a1), math.degrees(k)
+        return {"Thigh" + pre: (-a1d, 0, 0),
+                "Shin" + pre: (1.3 * kd, 0, 0), "Pastern" + pre: (-0.3 * kd, 0, 0),         # zig-zag lower leg
+                "Foot" + pre: (a1d - kd + 18 * po - 10 * l, 0, 0),                           # keeps the sole flat on the floor
+                "Toe" + pre: (24 * po, 0, 0)}
+    rots = {"Pelvis": (0, 1.5 * S(2 * t), 2.5 * Cs(2 * t + 1)),
+            "NeckL1": (10, 0, 2), "NeckR1": (10, 0, -2),
+            "HeadL": (4 * S(t + 1), 0, 8 * S(t + 0.5)), "HeadR": (4 * S(t + 3), 0, 8 * S(t + 2.9)),
+            "Arm1": (0, 0, 5 * S(t)), "Hand": (0, 0, 8 * S(t + 1)), "Blob": (0, 0, 3 * S(2 * t))}
+    rots.update(solve("A", ph)); rots.update(solve("B", ph + 0.5))
+    return rots, {"Pelvis": (0.035 * S(2 * PI * (ph - 0.475)), 0, hip - HIP0)}
 loop("Walk", 72, walk, step=2)
 loop("Run", 24, gait(45, 22, 0.07, 30), step=2)
 
