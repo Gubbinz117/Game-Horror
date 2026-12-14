@@ -28,10 +28,13 @@ public static class BuildMonster
         // textures + material
         string texDir = "Assets/Art/Textures/" + low; Directory.CreateDirectory(Path.Combine(Application.dataPath, "../" + texDir));
         imp.ExtractTextures(texDir); AssetDatabase.Refresh();
-        Texture2D tex = AssetDatabase.FindAssets("t:Texture2D", new[] { texDir }).Select(g => AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GUIDToAssetPath(g))).FirstOrDefault();
+        var texs = AssetDatabase.FindAssets("t:Texture2D", new[] { texDir }).Select(g => AssetDatabase.GUIDToAssetPath(g)).ToList();
+        string basePath = texs.FirstOrDefault(t => t.Contains("basecolor")) ?? texs.FirstOrDefault(), normPath = texs.FirstOrDefault(t => t.Contains("normal"));
+        Texture2D tex = basePath != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(basePath) : null;
+        if (normPath != null) { var ti = (TextureImporter)AssetImporter.GetAtPath(normPath); if (ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; ti.SaveAndReimport(); } }
         string matPath = "Assets/Art/Materials/" + name + ".mat"; var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
         if (mat == null) { mat = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(mat, matPath); }
-        if (tex != null) mat.SetTexture("_BaseMap", tex); mat.SetColor("_BaseColor", Color.white); mat.SetFloat("_Smoothness", 0.45f);
+        if (tex != null) mat.SetTexture("_BaseMap", tex); if (normPath != null) { mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(normPath)); mat.EnableKeyword("_NORMALMAP"); } mat.SetColor("_BaseColor", Color.white); mat.SetFloat("_Smoothness", 0.45f);
         EditorUtility.SetDirty(mat); log.AppendLine("texture: " + (tex != null ? tex.name : "NONE (embedded texture not found)"));
 
         // controller: copy Bloodstrike's, swap in this model's clips

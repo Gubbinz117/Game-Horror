@@ -1,7 +1,7 @@
 {
  "title": "Bloodstrike: progress gallery",
  "intro": "A running picture of the horror game: the monster, the level, and the next monsters coming through the pipeline. Updated as things change.",
- "updated": "2026-12-14 (3D stage for all three monsters)",
+ "updated": "2026-12-14 (Hookcoil and Crescentmaw rigged and playing in the level)",
  "sections": [
   {
    "h": "Bloodstrike: from drawing to monster",
@@ -108,8 +108,8 @@
    ]
   },
   {
-   "h": "Hookcoil: in progress",
-   "note": "Stages so far: drawing, SDXL reference, 3D mesh (TRELLIS 2). Next: rig, Unity prefab, in-game.",
+   "h": "Hookcoil: rigged and in the level",
+   "note": "All stages done: drawing, reference, 3D mesh, 17-bone-style rig with 11 clips (Idle, Walk, Run, WalkBack, TurnL/R, Attack, Roar, Hit, Death, Spawn), Unity prefab, and playing in HorrorLevel with the same stalk, roar, chase AI as Bloodstrike. Rig and animation are first-pass: the bone layout was set from measurements, not hand-tuned.",
    "items": [
     [
      "hookcoil_drawing.jpg",
@@ -126,12 +126,32 @@
     [
      "hookcoil_model.png",
      "3D model, front"
+    ],
+    [
+     "hookcoil_Walk.gif",
+     "4. Rig: Walk cycle (Blender)"
+    ],
+    [
+     "hookcoil_Run.gif",
+     "Rig: Run cycle"
+    ],
+    [
+     "hookcoil_Attack.gif",
+     "Rig: Attack"
+    ],
+    [
+     "hookcoil_ingame.gif",
+     "5. In the level: stalking, roar, chase (GIF, real time)"
+    ],
+    [
+     "hookcoil_ingame_chase.png",
+     "In the level: close behind you"
     ]
    ]
   },
   {
-   "h": "Crescentmaw: in progress",
-   "note": "Stages so far: drawing, SDXL reference, 3D mesh (TRELLIS 2, res 1024 because the GPU was shared with Unity). Next: rig, Unity prefab, in-game.",
+   "h": "Crescentmaw: rigged and in the level",
+   "note": "All stages done: drawing, reference, 3D mesh, 17-bone-style rig with 11 clips (Idle, Walk, Run, WalkBack, TurnL/R, Attack, Roar, Hit, Death, Spawn), Unity prefab, and playing in HorrorLevel with the same stalk, roar, chase AI as Bloodstrike. Rig and animation are first-pass: the bone layout was set from measurements, not hand-tuned.",
    "items": [
     [
      "crescentmaw_drawing.jpg",
@@ -148,6 +168,26 @@
     [
      "crescentmaw_model.png",
      "3D model, front"
+    ],
+    [
+     "crescentmaw_Walk.gif",
+     "4. Rig: Walk cycle (Blender)"
+    ],
+    [
+     "crescentmaw_Run.gif",
+     "Rig: Run cycle"
+    ],
+    [
+     "crescentmaw_Attack.gif",
+     "Rig: Attack"
+    ],
+    [
+     "crescentmaw_ingame.gif",
+     "5. In the level: stalking, roar, chase (GIF, real time)"
+    ],
+    [
+     "crescentmaw_ingame_chase.png",
+     "In the level: close behind you"
     ]
    ]
   }

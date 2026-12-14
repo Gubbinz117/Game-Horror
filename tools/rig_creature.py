@@ -45,6 +45,15 @@ if ana:
     for i in range(n):
         z0, z1 = zmax * i / n, zmax * (i + 1) / n; band = [v for v in vs if z0 <= v.z < z1]
         if band: print("  z %.2f-%.2f  y[%.2f,%.2f] x[%.2f,%.2f]  n=%d" % (z0, z1, min(v.y for v in band), max(v.y for v in band), min(v.x for v in band), max(v.x for v in band), len(band)))
+    # foot clusters: k-means on (x,y) of the lowest vertices -> where the feet are (cfg "feet_k", "foot_z")
+    import random; random.seed(1); K = cfg.get("feet_k", 4); fz = cfg.get("foot_z", 0.12 * zmax); low = [(v.x, v.y, v.z) for v in vs if v.z < fz]
+    if len(low) >= K:
+        cs = random.sample(low, K)
+        for _ in range(30):
+            grp = [[] for _ in cs]
+            for p_ in low: grp[min(range(K), key=lambda i: (p_[0]-cs[i][0])**2 + (p_[1]-cs[i][1])**2)].append(p_)
+            cs = [(sum(q[0] for q in g)/len(g), sum(q[1] for q in g)/len(g), sum(q[2] for q in g)/len(g)) if g else cs[i] for i, g in enumerate(grp)]
+        for c_, g in sorted(zip(cs, grp), key=lambda t: (t[0][1], t[0][0])): print("  foot cluster x=%.2f y=%.2f zmean=%.2f n=%d" % (c_[0], c_[1], c_[2], len(g)))
     # ortho renders with a metre grid drawn as thin cylinders is overkill: render plain views, axes are printed above
     sc = bpy.context.scene; sc.render.engine = "BLENDER_WORKBENCH"; sc.render.resolution_x = 900; sc.render.resolution_y = 600
     sc.display.shading.light = "STUDIO"; sc.display.shading.color_type = "TEXTURE"
