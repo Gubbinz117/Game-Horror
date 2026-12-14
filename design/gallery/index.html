@@ -7,13 +7,15 @@ h1{color:var(--red);font-size:clamp(28px,5vw,42px);margin:0 0 6px}h2{margin:34px
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}figure{margin:0;background:var(--card);border-radius:10px;overflow:hidden}
 img{width:100%;display:block;cursor:zoom-in}figcaption{padding:8px 12px;font-size:14px;color:var(--mute)}
 #z{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}#z img{max-width:96vw;max-height:94vh;width:auto;cursor:zoom-out}</style></head><body><main>
-<h1>Bloodstrike: progress gallery</h1><p>A running picture of the horror game: the monster, the level, and the next monsters coming through the pipeline. Updated as things change. <b>Last updated 2026-12-14 (play-tested).</b></p>
+<h1>Bloodstrike: progress gallery</h1><p>A running picture of the horror game: the monster, the level, and the next monsters coming through the pipeline. Updated as things change. <b>Last updated 2026-12-14 (3D stage for all three monsters).</b></p>
 <h2>Bloodstrike: from drawing to monster</h2><p>Your drawing, then the local pipeline (SDXL reference, TRELLIS 2 mesh, Blender rig with Idle/Walk/Run/Attack/Roar/Hit/Death/Spawn).</p><div class="g">
 <figure><img src="img/bs_drawing.jpg" alt="Source drawing" loading="lazy"><figcaption>Source drawing</figcaption></figure>
+<figure><img src="img/bloodstrike_turntable.gif" alt="3D model turntable (TRELLIS 2 mesh, retouched)" loading="lazy"><figcaption>3D model turntable (TRELLIS 2 mesh, retouched)</figcaption></figure>
 <figure><img src="img/rig_idle.png" alt="Rigged, idle" loading="lazy"><figcaption>Rigged, idle</figcaption></figure>
 <figure><img src="img/play_walk.png" alt="Walking in Unity" loading="lazy"><figcaption>Walking in Unity</figcaption></figure>
 <figure><img src="img/play_attack_L.png" alt="Attack" loading="lazy"><figcaption>Attack</figcaption></figure>
 <figure><img src="img/play_heads.png" alt="Heads close-up" loading="lazy"><figcaption>Heads close-up</figcaption></figure>
+<figure><img src="img/rig_front_grid.jpg" alt="Rig analysis views" loading="lazy"><figcaption>Rig analysis views</figcaption></figure>
 </div>
 <h2>Spawn and death</h2><p>He crawls out of a blood puddle and melts back into one.</p><div class="g">
 <figure><img src="img/spawn3_70.png" alt="Spawn (rising out of the puddle)" loading="lazy"><figcaption>Spawn (rising out of the puddle)</figcaption></figure>
@@ -34,10 +36,16 @@ img{width:100%;display:block;cursor:zoom-in}figcaption{padding:8px 12px;font-siz
 <figure><img src="img/level_bloodstrike.png" alt="Bloodstrike in his room" loading="lazy"><figcaption>Bloodstrike in his room</figcaption></figure>
 <figure><img src="img/textures_sheet.png" alt="Generated textures: stone, wood, carpet, metal, wall" loading="lazy"><figcaption>Generated textures: stone, wood, carpet, metal, wall</figcaption></figure>
 </div>
-<h2>Next monsters</h2><p>Drawings and cleaned references are done. 3D, rig and Unity build are in progress.</p><div class="g">
-<figure><img src="img/hookcoil_drawing.jpg" alt="Hookcoil: drawing" loading="lazy"><figcaption>Hookcoil: drawing</figcaption></figure>
-<figure><img src="img/hookcoil_ref.png" alt="Hookcoil: reference" loading="lazy"><figcaption>Hookcoil: reference</figcaption></figure>
-<figure><img src="img/crescentmaw_drawing.jpg" alt="Crescentmaw: drawing" loading="lazy"><figcaption>Crescentmaw: drawing</figcaption></figure>
-<figure><img src="img/crescentmaw_ref.png" alt="Crescentmaw: reference" loading="lazy"><figcaption>Crescentmaw: reference</figcaption></figure>
+<h2>Hookcoil: in progress</h2><p>Stages so far: drawing, SDXL reference, 3D mesh (TRELLIS 2). Next: rig, Unity prefab, in-game.</p><div class="g">
+<figure><img src="img/hookcoil_drawing.jpg" alt="1. Drawing" loading="lazy"><figcaption>1. Drawing</figcaption></figure>
+<figure><img src="img/hookcoil_ref.png" alt="2. Cleaned reference" loading="lazy"><figcaption>2. Cleaned reference</figcaption></figure>
+<figure><img src="img/hookcoil_turntable.gif" alt="3. 3D model turntable" loading="lazy"><figcaption>3. 3D model turntable</figcaption></figure>
+<figure><img src="img/hookcoil_model.png" alt="3D model, front" loading="lazy"><figcaption>3D model, front</figcaption></figure>
+</div>
+<h2>Crescentmaw: in progress</h2><p>Stages so far: drawing, SDXL reference, 3D mesh (TRELLIS 2, res 1024 because the GPU was shared with Unity). Next: rig, Unity prefab, in-game.</p><div class="g">
+<figure><img src="img/crescentmaw_drawing.jpg" alt="1. Drawing" loading="lazy"><figcaption>1. Drawing</figcaption></figure>
+<figure><img src="img/crescentmaw_ref.png" alt="2. Cleaned reference" loading="lazy"><figcaption>2. Cleaned reference</figcaption></figure>
+<figure><img src="img/crescentmaw_turntable.gif" alt="3. 3D model turntable" loading="lazy"><figcaption>3. 3D model turntable</figcaption></figure>
+<figure><img src="img/crescentmaw_model.png" alt="3D model, front" loading="lazy"><figcaption>3D model, front</figcaption></figure>
 </div>
 </main><div id="z"><img id="zi" alt=""></div><script>var z=document.getElementById("z"),zi=document.getElementById("zi");document.addEventListener("click",function(ev){var t=ev.target;if(t.tagName==="IMG"&&t.id!=="zi"){zi.src=t.src;z.style.display="flex"}else if(z.contains(t)||t===z){z.style.display="none"}});</script></body></html>

@@ -1,7 +1,7 @@
 {
  "title": "Bloodstrike: progress gallery",
  "intro": "A running picture of the horror game: the monster, the level, and the next monsters coming through the pipeline. Updated as things change.",
- "updated": "2026-12-14 (play-tested)",
+ "updated": "2026-12-14 (3D stage for all three monsters)",
  "sections": [
   {
    "h": "Bloodstrike: from drawing to monster",
@@ -10,6 +10,10 @@
     [
      "bs_drawing.jpg",
      "Source drawing"
+    ],
+    [
+     "bloodstrike_turntable.gif",
+     "3D model turntable (TRELLIS 2 mesh, retouched)"
     ],
     [
      "rig_idle.png",
@@ -26,6 +30,10 @@
     [
      "play_heads.png",
      "Heads close-up"
+    ],
+    [
+     "rig_front_grid.jpg",
+     "Rig analysis views"
     ]
    ]
   },
@@ -100,24 +108,46 @@
    ]
   },
   {
-   "h": "Next monsters",
-   "note": "Drawings and cleaned references are done. 3D, rig and Unity build are in progress.",
+   "h": "Hookcoil: in progress",
+   "note": "Stages so far: drawing, SDXL reference, 3D mesh (TRELLIS 2). Next: rig, Unity prefab, in-game.",
    "items": [
     [
      "hookcoil_drawing.jpg",
-     "Hookcoil: drawing"
+     "1. Drawing"
     ],
     [
      "hookcoil_ref.png",
-     "Hookcoil: reference"
+     "2. Cleaned reference"
     ],
     [
+     "hookcoil_turntable.gif",
+     "3. 3D model turntable"
+    ],
+    [
+     "hookcoil_model.png",
+     "3D model, front"
+    ]
+   ]
+  },
+  {
+   "h": "Crescentmaw: in progress",
+   "note": "Stages so far: drawing, SDXL reference, 3D mesh (TRELLIS 2, res 1024 because the GPU was shared with Unity). Next: rig, Unity prefab, in-game.",
+   "items": [
+    [
      "crescentmaw_drawing.jpg",
-     "Crescentmaw: drawing"
+     "1. Drawing"
     ],
     [
      "crescentmaw_ref.png",
-     "Crescentmaw: reference"
+     "2. Cleaned reference"
+    ],
+    [
+     "crescentmaw_turntable.gif",
+     "3. 3D model turntable"
+    ],
+    [
+     "crescentmaw_model.png",
+     "3D model, front"
     ]
    ]
   }
