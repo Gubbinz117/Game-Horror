@@ -1,10 +1,117 @@
-{"title":"Bloodstrike: progress gallery","intro":"A running picture of the horror game: the monster, the level, and the next monsters coming through the pipeline. Updated as things change.","updated":"2026-12-14","sections":[
-{"h":"Bloodstrike: from drawing to monster","note":"Your drawing, then the local pipeline (SDXL reference, TRELLIS 2 mesh, Blender rig with Idle/Walk/Run/Attack/Roar/Hit/Death/Spawn).","items":[
-["bs_drawing.jpg","Source drawing"],["rig_idle.png","Rigged, idle"],["play_walk.png","Walking in Unity"],["play_attack_L.png","Attack"],["play_heads.png","Heads close-up"]]},
-{"h":"Spawn and death","note":"He crawls out of a blood puddle and melts back into one.","items":[
-["spawn3_70.png","Spawn (rising out of the puddle)"],["melt3_62.png","Death (melting)"],["play_death.png","Death, side view"],["trail_final.png","Footprint trail"]]},
-{"h":"The horror level","note":"Tile-grid level with seamless local-SDXL textures, fog and flickering lights. Captured in the editor, so no motion yet.","items":[
-["level_player_eye.png","Player's eye view down a corridor"],["level_bloodstrike.png","Bloodstrike in his room"],["textures_sheet.png","Generated textures: stone, wood, carpet, metal, wall"]]},
-{"h":"Next monsters","note":"Drawings and cleaned references are done. 3D, rig and Unity build are in progress.","items":[
-["hookcoil_drawing.jpg","Hookcoil: drawing"],["hookcoil_ref.png","Hookcoil: reference"],["crescentmaw_drawing.jpg","Crescentmaw: drawing"],["crescentmaw_ref.png","Crescentmaw: reference"]]}
-]}
+{
+ "title": "Bloodstrike: progress gallery",
+ "intro": "A running picture of the horror game: the monster, the level, and the next monsters coming through the pipeline. Updated as things change.",
+ "updated": "2026-12-14 (play-tested)",
+ "sections": [
+  {
+   "h": "Bloodstrike: from drawing to monster",
+   "note": "Your drawing, then the local pipeline (SDXL reference, TRELLIS 2 mesh, Blender rig with Idle/Walk/Run/Attack/Roar/Hit/Death/Spawn).",
+   "items": [
+    [
+     "bs_drawing.jpg",
+     "Source drawing"
+    ],
+    [
+     "rig_idle.png",
+     "Rigged, idle"
+    ],
+    [
+     "play_walk.png",
+     "Walking in Unity"
+    ],
+    [
+     "play_attack_L.png",
+     "Attack"
+    ],
+    [
+     "play_heads.png",
+     "Heads close-up"
+    ]
+   ]
+  },
+  {
+   "h": "Spawn and death",
+   "note": "He crawls out of a blood puddle and melts back into one.",
+   "items": [
+    [
+     "spawn3_70.png",
+     "Spawn (rising out of the puddle)"
+    ],
+    [
+     "melt3_62.png",
+     "Death (melting)"
+    ],
+    [
+     "play_death.png",
+     "Death, side view"
+    ],
+    [
+     "trail_final.png",
+     "Footprint trail"
+    ]
+   ]
+  },
+  {
+   "h": "In play: the stalking monster",
+   "note": "Captured live in Play mode in HorrorLevel. He wanders, notices you at about 14 m, then walks toward you (measured 0.41 m/s, matching his Walk clip), then roars and chases inside 6 m. Mood: dark, warm and red pools of light, flashlight cone.",
+   "items": [
+    [
+     "play_start.png",
+     "Player start: flashlight on peeling plaster"
+    ],
+    [
+     "play_stalk_b.png",
+     "He appears in the doorway, stalking"
+    ],
+    [
+     "stalk_sequence.gif",
+     "Six frames of the approach (GIF)"
+    ],
+    [
+     "play_chase.png",
+     "Chase: two heads, 1.8 m away (player health 32)"
+    ]
+   ]
+  },
+  {
+   "h": "The horror level",
+   "note": "Tile-grid level with seamless local-SDXL textures, fog and flickering lights. Captured in the editor, so no motion yet.",
+   "items": [
+    [
+     "level_player_eye.png",
+     "Player's eye view down a corridor"
+    ],
+    [
+     "level_bloodstrike.png",
+     "Bloodstrike in his room"
+    ],
+    [
+     "textures_sheet.png",
+     "Generated textures: stone, wood, carpet, metal, wall"
+    ]
+   ]
+  },
+  {
+   "h": "Next monsters",
+   "note": "Drawings and cleaned references are done. 3D, rig and Unity build are in progress.",
+   "items": [
+    [
+     "hookcoil_drawing.jpg",
+     "Hookcoil: drawing"
+    ],
+    [
+     "hookcoil_ref.png",
+     "Hookcoil: reference"
+    ],
+    [
+     "crescentmaw_drawing.jpg",
+     "Crescentmaw: drawing"
+    ],
+    [
+     "crescentmaw_ref.png",
+     "Crescentmaw: reference"
+    ]
+   ]
+  }
+ ]
+}
