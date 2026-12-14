@@ -1,0 +1,15 @@
+{
+  "name": "example_ship",
+  "width": 14,
+  "height": 7,
+  "legend": {"#": "wall", ".": "floor", "D": "door", "S": "spawn", "X": "exit", "W": "weapons", "E": "engines", " ": "void"},
+  "tiles": [
+    "##############",
+    "#S..D.WW#....#",
+    "#...#.WW#....#",
+    "##D######D####",
+    "#....D..EE...#",
+    "#....#..EE..X#",
+    "##############"
+  ]
+}
