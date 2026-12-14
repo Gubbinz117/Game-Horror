@@ -51,7 +51,7 @@ for _i in range(GOO_N):
     _hg = _i * GOO_H / (GOO_N - 1) / 2 - 0.5
     BONES["Goo%d" % _i] = (None, (0, _hg, 0.019), (0, _hg + 0.04, 0.019))
 DRIPS = []        # (x, y, z_top) in metres; angle around the body, start frame
-for _k, (_a, _zt, _f0) in enumerate([(0.3, 1.95, 94), (1.6, 1.7, 98), (2.7, 1.85, 102), (3.7, 1.55, 106), (4.6, 1.9, 110), (5.5, 1.6, 114), (0.9, 1.45, 118)]):
+for _k, (_a, _zt, _f0) in enumerate([]):          # (rigid streak meshes removed: blood drips are now a particle system in Unity)
     _r = 0.34 + 0.1 * math.sin(_k * 2.1)
     DRIPS.append((_r * math.cos(_a), _r * math.sin(_a), _zt, _f0))
     BONES["Drip%d" % _k] = (None, (_r * math.cos(_a) / 2, _zt / 2 - 0.5, _r * math.sin(_a) / 2 + 0.019), (_r * math.cos(_a) / 2, _zt / 2 - 0.48, _r * math.sin(_a) / 2 + 0.019))
@@ -191,7 +191,6 @@ def make_drips():
     groups = [ob.vertex_groups.new(name="Drip%d" % k) for k in range(len(DRIPS))]
     for vi, k in idx.items(): groups[k].add([vi], 1.0, "REPLACE")
     ob.parent = rig; ob.modifiers.new("Armature", "ARMATURE").object = rig
-make_drips()
 
 # ---------- animation helpers
 bpy.context.view_layer.objects.active = rig
@@ -256,12 +255,12 @@ def gait(amp, lean, bob, arm):
                 {"Pelvis": (0, 0, bob * abs(S(t)) - bob / 2)})
     return fn
 
-def walk(t):
+def planted(t, cfg):
     """Planted-foot walk. Each ankle is placed on the floor and slides back at exactly the ground speed (no scuffing);
     a 2-bone IK (thigh + lower leg) finds the hip/knee angles; the hips dip on foot-strike and rise over the planted leg."""
     ph = t / (2 * PI)
     L1, L2, AH, HIP0 = 0.40, 0.32, 0.165, 0.96          # thigh, lower leg, ankle height on the floor, rest hip height (m)
-    Z0, Z1, LIFT, DUTY, LEAN = 0.38, -0.12, 0.17, 0.60, 12      # foot lands AHEAD of the hip, never trails far behind; both feet planted 20% of the time                  # half stride, foot lift, stance fraction
+    Z0, Z1, LIFT, DUTY, LEAN, HIP, BOB, NECK, ARM = cfg      # foot lands AHEAD of the hip and never trails far behind
     smooth = lambda u: u * u * (3 - 2 * u)
     def leg(phi):                                       # -> ankle (z, y) relative to ground/hip-origin, lift 0..1, push-off 0..1
         phi %= 1.0
@@ -270,8 +269,9 @@ def walk(t):
             u = phi / sw; return (Z1 + (Z0 - Z1) * smooth(u), AH + LIFT * math.sin(PI * u)), math.sin(PI * u), 0.0
         u = (phi - sw) / DUTY                           # stance: foot glued to floor, travelling back with the ground
         return (Z0 + (Z1 - Z0) * u, AH), 0.0, max(0.0, (u - 0.75) / 0.25)
-    bob = 0.04 * Cs(4 * PI * (ph - 0.2))             # peaks over each planted leg, lowest at foot-strike
-    hip = 0.76 + bob
+    MID = (1 - DUTY + 1) / 2                         # phase of mid-stance for leg A
+    bob = BOB * Cs(4 * PI * (ph - (MID - 0.5)))             # peaks over each planted leg, lowest at foot-strike
+    hip = HIP + bob
     def solve(pre, phi):
         (z, y), l, po = leg(phi)
         dy = y - hip; d = min(math.hypot(z, dy), (L1 + L2) * 0.985)
@@ -284,13 +284,16 @@ def walk(t):
                 "Foot" + pre: (a1d - kd + 18 * po - 10 * l, 0, 0),                           # keeps the sole flat on the floor
                 "Toe" + pre: (24 * po, 0, 0)}
     rots = {"Pelvis": (LEAN, 1.5 * S(2 * t), 2.5 * Cs(2 * t + 1)),
-            "NeckL1": (8, 0, 2), "NeckR1": (8, 0, -2),
+            "NeckL1": (NECK, 0, 2), "NeckR1": (NECK, 0, -2),
             "HeadL": (4 * S(t + 1), 0, 8 * S(t + 0.5)), "HeadR": (4 * S(t + 3), 0, 8 * S(t + 2.9)),
-            "Arm1": (0, 0, 5 * S(t)), "Hand": (0, 0, 8 * S(t + 1)), "Blob": (0, 0, 3 * S(2 * t))}
+            "Arm1": (0, 0, ARM * S(t)), "Hand": (0, 0, 1.6 * ARM * S(t + 1)), "Blob": (0, 0, 3 * S(2 * t))}
     rots.update(solve("A", ph)); rots.update(solve("B", ph + 0.5))
-    return rots, {"Pelvis": (0.035 * S(2 * PI * (ph - 0.475)), 0, hip - HIP0)}
-loop("Walk", 72, walk, step=2)
-loop("Run", 24, gait(45, 22, 0.07, 30), step=2)
+    return rots, {"Pelvis": (0.035 * S(2 * PI * (ph - (MID - 0.25))), 0, hip - HIP0)}
+#            Z0 (ahead)  Z1 (behind)  lift  duty  lean  hip   bob   neck  arm
+WALK_CFG = (0.38, -0.12, 0.17, 0.60, 12, 0.76, 0.040, 8, 5)       # 2.0 s cycle -> 0.42 m/s
+RUN_CFG = (0.42, -0.25, 0.22, 0.50, 20, 0.70, 0.050, 10, 12)      # 1.0 s cycle, same planted-foot weight -> 1.34 m/s
+loop("Walk", 60, lambda t: planted(t, WALK_CFG), step=2)
+loop("Run", 30, lambda t: planted(t, RUN_CFG), step=2)
 
 # ---- one-shot helper
 def shot(name, pose_list, last_hold=0):
