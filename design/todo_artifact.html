@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloodstrike: Andrew's To-Do Log</title>
+<meta name="claude:search" content="A checklist log of things to review or do for a Unity horror game project. Each item has a tick box; ticked items are crossed off and the ticks are saved. Claude adds new items over time. Also known as a to-do list or task tracker.">
+<style>
+:root{--bg:#14110f;--card:#1d1916;--line:#332c27;--text:#e9e2da;--mute:#9a8f85;--red:#b3262e;--ok:#5f9b6a}
+@media (prefers-color-scheme:light){:root{--bg:#f6f2ee;--card:#fff;--line:#e2d9d0;--text:#241e1a;--mute:#7a6e64;--red:#a31f27;--ok:#3d7a49}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.5rem;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 18px;font-size:.92rem}
+.bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:22px}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s}
+h2{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:26px 0 8px}
+.item{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
+.item input{width:20px;height:20px;margin-top:2px;accent-color:var(--red);flex:none;cursor:pointer}
+.t{font-weight:600}
+.d{color:var(--mute);font-size:.88rem;margin-top:2px}
+.item.done .t{text-decoration:line-through;color:var(--mute)}
+.item.done{opacity:.65}
+.msg{color:var(--mute);padding:18px 0}
+.date{color:var(--mute);font-size:.75rem;margin-top:4px}
+</style>
+</head>
+<body>
+<main>
+<h1>Bloodstrike: to-do log</h1>
+<p class="sub">Things for you to check or do. Tick each one off; Claude adds new items as work lands.</p>
+<div class="bar"><i id="bar"></i></div>
+<div id="list"><div class="msg" id="msg">Loading…</div></div>
+</main>
+<script>
+(function(){
+  var list=document.getElementById('list'), msg=document.getElementById('msg'), bar=document.getElementById('bar');
+  var db=null, rows={}, timer=setTimeout(function(){ if(!db) msg.textContent='Could not load the saved list. Open this page signed in.'; },10000);
+  var GROUPS={review:'To review',do:'To do',later:'Later'};
+  function render(){
+    var all=Object.keys(rows).map(function(k){return rows[k];}).sort(function(a,b){return (a.order||0)-(b.order||0);});
+    var done=all.filter(function(r){return r.done;}).length;
+    bar.style.width=(all.length?done/all.length*100:0)+'%';
+    list.textContent='';
+    if(!all.length){var m=document.createElement('div');m.className='msg';m.textContent='Nothing logged yet.';list.appendChild(m);return;}
+    Object.keys(GROUPS).forEach(function(g){
+      var items=all.filter(function(r){return (r.group||'do')===g;});
+      if(!items.length) return;
+      var h=document.createElement('h2'); h.textContent=GROUPS[g]+' ('+items.filter(function(r){return r.done;}).length+'/'+items.length+')'; list.appendChild(h);
+      items.forEach(function(r){
+        var lab=document.createElement('label'); lab.className='item'+(r.done?' done':'');
+        var cb=document.createElement('input'); cb.type='checkbox'; cb.checked=!!r.done;
+        cb.addEventListener('change',function(){ if(db) db.doc('todos/'+r.id).update({done:cb.checked}).catch(function(){cb.checked=!cb.checked;}); });
+        var box=document.createElement('div');
+        var t=document.createElement('div'); t.className='t'; t.textContent=r.text||'';
+        var d=document.createElement('div'); d.className='d'; d.textContent=r.detail||'';
+        box.appendChild(t); if(r.detail) box.appendChild(d);
+        if(r.added){var da=document.createElement('div'); da.className='date'; da.textContent='Added '+r.added; box.appendChild(da);}
+        lab.appendChild(cb); lab.appendChild(box); list.appendChild(lab);
+      });
+    });
+  }
+  claude.use('db').then(function(d){
+    if(!d){ msg.textContent='Sign in to see and tick your list.'; return; }
+    db=d; clearTimeout(timer);
+    db.collection('todos').onSnapshot(function(snap){
+      rows={}; snap.docs.forEach(function(s){ var x=Object.assign({},s.data()); x.id=s.id; rows[s.id]=x; });
+      render();
+    });
+  });
+})();
+</script>
+</body>
+</html>
