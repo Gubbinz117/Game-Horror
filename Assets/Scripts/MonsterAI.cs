@@ -16,7 +16,8 @@ public class MonsterAI : MonoBehaviour
     [Header("Senses")] public float sightRange = 14f, sightHalfAngle = 85f, hearRange = 7f;
     [Header("Reveal")] public float revealRange = 6f, pounceRange = 3.5f, grabRange = 1.8f;
     [Header("Locomotion")] public float turnDegPerSec = 80f;
-    const float WalkMps = 0.4167f, RunMps = 1.34f, Ease = 6f;
+    public float walkMps = 0.4167f, runMps = 1.34f;       // ground speeds that match this monster's Walk / Run clips
+    const float Ease = 6f;
 
     enum State { Wander, Idle, Stalk, Peek, Roaring, Chase, Search }
     State state = State.Wander;
@@ -74,7 +75,7 @@ public class MonsterAI : MonoBehaviour
         anim.SetFloat("Turn", Mathf.MoveTowards(anim.GetFloat("Turn"), pivot ? Mathf.Sign(ang) : 0f, 8f * Time.deltaTime));
         if (!pivot && speed > 0.05f)
         {
-            float mps = speed <= 1f ? speed * WalkMps : Mathf.Lerp(WalkMps, RunMps, (speed - 1f) / 1.5f);
+            float mps = speed <= 1f ? speed * walkMps : Mathf.Lerp(walkMps, runMps, (speed - 1f) / 1.5f);
             transform.position += transform.forward * (mps * Time.deltaTime);
         }
         return false;
