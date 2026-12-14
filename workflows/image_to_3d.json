@@ -353,7 +353,7 @@
   "class_type": "DecimateMesh",
   "inputs": {
    "mesh": [
-    "22",
+    "36",
     0
    ],
    "target_face_count": 200000,
@@ -493,6 +493,25 @@
     0
    ],
    "filename_prefix": "{{prefix}}"
+  }
+ },
+ "36": {
+  "class_type": "RemeshMesh",
+  "inputs": {
+   "mesh": [
+    "22",
+    0
+   ],
+   "resolution": "{{remesh}}",
+   "sign_mode": "solid",
+   "sign_mode.fill": 20.0,
+   "sign_mode.qef": false,
+   "band": 1.0,
+   "project_back": 0.0,
+   "fix_poles": false,
+   "smooth_iters": 20,
+   "drop_small_components": 0.01,
+   "precluster_max_verts": 20000000
   }
  }
 }

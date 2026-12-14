@@ -17,7 +17,7 @@ DEFAULTS = {
     "pw": 128, "ph": 128,            # pixel-art output size (1024 / 8)
     "steps": 30, "cfg": 7.0,
     "prefix": "gf", "denoise": 0.65,
-    "res": 1024, "faces": 20000, "tex": 2048,   # image_to_3d: shape res, mesh faces, texture size
+    "res": 1024, "remesh": 512, "faces": 20000, "tex": 2048,   # image_to_3d: shape res, mesh faces, texture size
 }
 PH = re.compile(r"\{\{(\w+)\}\}")
 
