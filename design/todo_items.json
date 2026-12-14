@@ -1,0 +1,16 @@
+[
+{"id":"d01","group":"do","done":false,"text":"Decide how fast the monster should be","detail":"His run is 1.34 m/s and the player walks at 1.8 m/s."},
+{"id":"d02","group":"do","done":false,"text":"Keep the laptop awake when you want me to play-test","detail":"Lid closed/locked stops Unity ticking frames."},
+{"id":"l01","group":"later","done":true,"text":"Real textures for the level"},
+{"id":"l02","group":"later","done":true,"text":"Second monster from another drawing"},
+{"id":"l03","group":"later","done":false,"text":"Death mirrors Spawn"},
+{"id":"r01","group":"review","done":false,"text":"Listen to the new Stable Audio sounds"},
+{"id":"r02","group":"review","done":false,"text":"Check head blood flow"},
+{"id":"r03","group":"review","done":false,"text":"Check floor stains and footprints"},
+{"id":"r04","group":"review","done":false,"text":"Watch head tracking"},
+{"id":"r05","group":"review","done":false,"text":"Try walk backwards (S) and turn on the spot (A/D)"},
+{"id":"r06","group":"review","done":false,"text":"Play the new horror level (Assets/Scenes/HorrorLevel.unity)"},
+{"id":"r07","group":"review","done":false,"text":"Judge the new stalking behaviour"},
+{"id":"r08","group":"review","done":false,"text":"Judge the mood: darkness, fog, flicker, ambience drone"},
+{"id":"r09","group":"review","done":false,"text":"Check the two new monsters (Hookcoil, Crescentmaw) in Unity"}
+]
