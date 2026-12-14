@@ -3,6 +3,7 @@ using UnityEngine;
 
 // Pooled blood stains painted on the floor: drip splats, footprints and the pool Bloodstrike spawns from.
 // Stains never fade; the oldest are only recycled once all slots are used. Created on first use.
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 public class BloodStains : MonoBehaviour
 {
     const int Capacity = 900, BlobVariants = 4, TexSize = 96;
@@ -12,6 +13,9 @@ public class BloodStains : MonoBehaviour
     Sprite[] blobs;
     int next, order;
     readonly List<(SpriteRenderer r, float target, float rate)> fading = new List<(SpriteRenderer, float, float)>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() => inst = null;      // survives disabled domain reload
 
     public static BloodStains Get()
     {

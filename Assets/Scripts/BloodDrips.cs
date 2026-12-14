@@ -17,6 +17,7 @@ public class BloodDrips : MonoBehaviour
     Transform[] toes;
     bool[] toeDown;
     Vector3 lastPos, lastSmear;
+    float nextSmearGap = 0.22f;
     Transform fleshBlob;                      // the flesh piece dragging underneath him
     bool poolMade;
 
@@ -74,27 +75,42 @@ public class BloodDrips : MonoBehaviour
 
         float moved = Vector3.Distance(p, lastPos); lastPos = p;
 
-        // the flesh piece underneath drags along the floor and smears a trail of blood
+        // the flesh piece underneath drags along the floor and smears blood: uneven spacing, width, strength and wobble
         if (poolMade && fleshBlob != null)
         {
             Vector3 b = fleshBlob.position; Vector3 delta = b - lastSmear; delta.y = 0f;
-            if (delta.magnitude > 0.22f)
+            if (delta.magnitude > nextSmearGap)
             {
-                float yaw = Mathf.Atan2(delta.x, delta.z) * Mathf.Rad2Deg;
-                BloodStains.Stain(new Vector3(b.x, p.y, b.z), 0.3f, 0.7f, yaw, 2.4f);
-                lastSmear = b;
+                float yaw = Mathf.Atan2(delta.x, delta.z) * Mathf.Rad2Deg + Random.Range(-14f, 14f);
+                Vector3 side = Vector3.Cross(Vector3.up, delta.normalized);
+                float r = Random.value;
+                if (r > 0.12f)                                                              // sometimes it skips: the trail breaks up
+                {
+                    float clump = r > 0.85f ? Random.Range(1.4f, 2.0f) : 1f;               // now and then a heavier drag
+                    Vector3 at = b + side * Random.Range(-0.07f, 0.07f);
+                    BloodStains.Stain(new Vector3(at.x, p.y, at.z), Random.Range(0.14f, 0.4f) * clump, Random.Range(0.35f, 0.85f), yaw, Random.Range(1.4f, 3.2f));
+                    if (Random.value < 0.35f)                                               // flecks flung off to the side
+                    {
+                        Vector3 fl = b + side * Random.Range(-0.35f, 0.35f) + delta.normalized * Random.Range(-0.15f, 0.15f);
+                        BloodStains.Stain(new Vector3(fl.x, p.y, fl.z), Random.Range(0.03f, 0.09f), Random.Range(0.5f, 0.9f), Random.Range(0f, 360f), Random.Range(0.8f, 1.5f));
+                    }
+                }
+                lastSmear = b; nextSmearGap = Random.Range(0.1f, 0.42f);
             }
         }
         else if (fleshBlob != null) lastSmear = fleshBlob.position;
 
-        // a footprint each time a foot lands
+        // a footprint each time a foot lands: never quite the same twice
         for (int i = 0; i < toes.Length; i++)
         {
             bool down = toes[i].position.y - p.y < 0.05f;
-            if (down && !toeDown[i] && poolMade && moved > 0.0005f)
+            if (down && !toeDown[i] && poolMade && moved > 0.0005f && Random.value > 0.12f)
             {
-                var at = toes[i].position + transform.forward * 0.1f;
-                BloodStains.Stain(new Vector3(at.x, p.y, at.z), 0.24f, footprintAlpha, transform.eulerAngles.y + Random.Range(-8f, 8f), 1.5f);
+                var at = toes[i].position + transform.forward * Random.Range(0.05f, 0.16f) + transform.right * Random.Range(-0.05f, 0.05f);
+                float w = Random.Range(0.17f, 0.3f);
+                BloodStains.Stain(new Vector3(at.x, p.y, at.z), w, footprintAlpha * Random.Range(0.45f, 1.1f), transform.eulerAngles.y + Random.Range(-16f, 16f), Random.Range(1.2f, 1.9f));
+                if (Random.value < 0.2f)                                                    // a slip: a small drag mark behind the print
+                    BloodStains.Stain(new Vector3(at.x, p.y, at.z) - transform.forward * 0.1f, w * 0.6f, 0.5f, transform.eulerAngles.y + Random.Range(-25f, 25f), Random.Range(2f, 3f));
             }
             toeDown[i] = down;
         }
