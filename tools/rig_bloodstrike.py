@@ -42,9 +42,20 @@ BONES = {
     "Arm1":    ("NeckR1",  (0.08, 0.06, -0.02), (0.24, 0.15, -0.02)),
     "Hand":    ("Arm1",    (0.24, 0.15, -0.02), (0.38, 0.10, -0.02)),
     "Blob":    ("Root",    (0, -0.36, -0.05), (0, -0.47, -0.05)),
-    "Goo":     (None,      (0, -0.499, 0.019), (0, -0.45, 0.019)),     # un-parented: the standing blood blob in Spawn
     "Puddle":  (None,      (0, -0.499, 0.019), (0, -0.45, 0.019)),     # un-parented: scaled 0 <-> 1 by Death / Spawn
 }
+
+# --- blood helper bones (un-parented): 6 stacked slabs of the standing blood blob, and thin streaks that run down his body
+GOO_H, GOO_N = 2.6, 6
+for _i in range(GOO_N):
+    _hg = _i * GOO_H / (GOO_N - 1) / 2 - 0.5
+    BONES["Goo%d" % _i] = (None, (0, _hg, 0.019), (0, _hg + 0.04, 0.019))
+DRIPS = []        # (x, y, z_top) in metres; angle around the body, start frame
+for _k, (_a, _zt, _f0) in enumerate([(0.3, 1.95, 94), (1.6, 1.7, 98), (2.7, 1.85, 102), (3.7, 1.55, 106), (4.6, 1.9, 110), (5.5, 1.6, 114), (0.9, 1.45, 118)]):
+    _r = 0.34 + 0.1 * math.sin(_k * 2.1)
+    DRIPS.append((_r * math.cos(_a), _r * math.sin(_a), _zt, _f0))
+    BONES["Drip%d" % _k] = (None, (_r * math.cos(_a) / 2, _zt / 2 - 0.5, _r * math.sin(_a) / 2 + 0.019), (_r * math.cos(_a) / 2, _zt / 2 - 0.48, _r * math.sin(_a) / 2 + 0.019))
+HELP = [n for n in BONES if n == "Puddle" or n.startswith("Goo") or n.startswith("Drip")]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=src)
@@ -70,11 +81,11 @@ bpy.ops.object.mode_set(mode="OBJECT")
 # ---------- skin
 bpy.ops.object.select_all(action="DESELECT")
 mesh.select_set(True); rig.select_set(True); bpy.context.view_layer.objects.active = rig
-for _n in ("Puddle", "Goo"): rig.data.bones[_n].use_deform = False      # keep helper bones out of the body's auto-weights
+for _n in HELP: rig.data.bones[_n].use_deform = False      # keep helper bones out of the body's auto-weights
 bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-for _n in ("Puddle", "Goo"): rig.data.bones[_n].use_deform = True
+for _n in HELP: rig.data.bones[_n].use_deform = True
 # the Puddle / Goo bones must only ever drive their own meshes: strip their share from the body and re-normalise
-for gname in ("Puddle", "Goo"):
+for gname in HELP:
     pg = mesh.vertex_groups.get(gname)
     if pg:
         pi = pg.index
@@ -85,7 +96,7 @@ bpy.ops.object.select_all(action="DESELECT"); mesh.select_set(True); bpy.context
 bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
 bpy.context.view_layer.objects.active = rig
 vg = {v.name for v in mesh.vertex_groups}
-empty = [n for n in BONES if n not in vg and n not in ("Puddle", "Goo")]
+empty = [n for n in BONES if n not in vg and n not in HELP]
 print("weighted groups:", len(vg), "unweighted bones:", empty)
 unw = sum(1 for v in mesh.data.vertices if not any(g.weight > 0.001 for g in v.groups))
 print("vertices with no weight:", unw, "of", len(mesh.data.vertices))
@@ -118,20 +129,21 @@ def make_puddle():
 make_puddle()
 
 def make_goo():
-    """A tall lumpy blob of blood, about his height, wide enough to hide him. Driven by the Goo bone (scale 0 <-> 1)."""
+    """A tall lumpy blob of blood about his height: wide trumpet base that melts into the puddle, a narrow rounded top.
+    Skinned across 6 stacked slab bones so the blood can drain from the top down instead of just deflating."""
     random.seed(11); ph = [random.random() * 6.28 for _ in range(4)]
-    seg, rings, H, R = 48, 34, 2.35, 1.0
+    seg, rings, H, R = 48, 40, GOO_H, 1.22
     bm = bmesh.new(); base = bm.verts.new((0, 0, 0.01)); rv = []
     for i in range(0, rings):
-        t = (i / rings) ** 1.7; z = 0.01 + H * t
-        col = max(0.0, 1 - (2 * t - 1) ** 2) ** 0.38                      # the column: rounded top
-        flare = 1.5 * math.exp(-t * 11)                                     # trumpet-shaped skirt that melts into the puddle (r=1.5 at the floor)
+        t = (i / rings) ** 1.6; z = 0.01 + (H - 0.01) * t
+        col = max(0.0, 1 - (2 * t - 1) ** 2) ** 0.4 * (1 - 0.3 * t ** 1.8)    # rounded, tapering toward the top
+        flare = 1.45 * math.exp(-t * 11)
         prof = col + flare
         row = []
         for k in range(seg):
             th = 2 * math.pi * k / seg
             lump = 1 + 0.07 * math.sin(3 * th + ph[0] + 7 * t) + 0.05 * math.sin(5 * th + ph[1] - 11 * t) + 0.03 * math.sin(8 * th + ph[2] + 5 * t)
-            if i == 0: lump = 1 + 0.14 * math.sin(3 * th + 1.3) + 0.09 * math.sin(5 * th + 2.1)   # edge wobble like the puddle's
+            if i == 0: lump = 1 + 0.14 * math.sin(3 * th + 1.3) + 0.09 * math.sin(5 * th + 2.1)
             row.append(bm.verts.new((R * prof * lump * math.cos(th), R * prof * lump * math.sin(th), z)))
         rv.append(row)
     top = bm.verts.new((0, 0, H))
@@ -147,9 +159,39 @@ def make_goo():
         v = me.vertices[l.vertex_index].co; uvl.data[l.index].uv = (math.atan2(v.y, v.x) / 6.283 + 0.5, v.z / H)
     ob = bpy.data.objects.new("GooMesh", me); bpy.context.scene.collection.objects.link(ob)
     mat = bpy.data.materials.new("Goo"); mat.diffuse_color = (0.25, 0, 0, 1); me.materials.append(mat)
-    vg = ob.vertex_groups.new(name="Goo"); vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
+    groups = [ob.vertex_groups.new(name="Goo%d" % i) for i in range(GOO_N)]
+    sl = H / (GOO_N - 1)
+    for v in me.vertices:                                   # hat-function weights between neighbouring slab bones
+        j = min(int(max(v.co.z, 0) / sl), GOO_N - 2); f = (v.co.z - j * sl) / sl
+        groups[j].add([v.index], 1 - f, "REPLACE"); groups[j + 1].add([v.index], f, "REPLACE")
     ob.parent = rig; ob.modifiers.new("Armature", "ARMATURE").object = rig
 make_goo()
+
+def make_drips():
+    """Thin streaks of blood that run down his body once the blob level has dropped past them. One bone each."""
+    bm = bmesh.new(); owner = {}
+    for k, (x, y, zt, f0) in enumerate(DRIPS):
+        rings, seg, Ld = 10, 8, 0.6; rows = []
+        for i in range(rings + 1):
+            zl = -Ld * i / rings
+            r = 0.04 * (1 + 0.9 * math.exp(-((zl + Ld * 0.92) / 0.07) ** 2)) * (0.45 + 0.55 * min(1, (i / rings) * 4))   # drop at the tip, thin neck above
+            rows.append([bm.verts.new((x + r * math.cos(2 * math.pi * j / seg), y + r * math.sin(2 * math.pi * j / seg), zt + zl)) for j in range(seg)])
+        cap = bm.verts.new((x, y, zt - Ld - 0.05)); top = bm.verts.new((x, y, zt))
+        for j in range(seg):
+            bm.faces.new((top, rows[0][j], rows[0][(j + 1) % seg])); bm.faces.new((cap, rows[-1][(j + 1) % seg], rows[-1][j]))
+        for i in range(rings):
+            for j in range(seg): bm.faces.new((rows[i][j], rows[i + 1][j], rows[i + 1][(j + 1) % seg], rows[i][(j + 1) % seg]))
+        for v in [cap, top] + [v for r_ in rows for v in r_]: owner[v] = k
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    idx = {v.index: owner[v] for v in bm.verts}
+    me = bpy.data.meshes.new("DripMesh"); bm.to_mesh(me); bm.free()
+    for poly in me.polygons: poly.use_smooth = True
+    ob = bpy.data.objects.new("DripMesh", me); bpy.context.scene.collection.objects.link(ob)
+    me.materials.append(bpy.data.materials.get("Goo"))
+    groups = [ob.vertex_groups.new(name="Drip%d" % k) for k in range(len(DRIPS))]
+    for vi, k in idx.items(): groups[k].add([vi], 1.0, "REPLACE")
+    ob.parent = rig; ob.modifiers.new("Armature", "ARMATURE").object = rig
+make_drips()
 
 # ---------- animation helpers
 bpy.context.view_layer.objects.active = rig
@@ -163,8 +205,8 @@ def key(frame, rots=None, locs=None, scales=None):
     applied before the rotation}. The Puddle bone is hidden (scale ~0) unless a scale is given."""
     rots, locs, scales = rots or {}, locs or {}, scales or {}
     for n, p in pb.items():
-        r = rots.get(n, (0, 0, 0)); l = locs.get(n, (0, 0.0, 0) if n in ("Puddle", "Goo") else (0, 0, 0))
-        sw = scales.get(n, (0.001, 0.001, 0.001) if n in ("Puddle", "Goo") else (1, 1, 1))
+        r = rots.get(n, (0, 0, 0)); l = locs.get(n, (0, 0.0, 0) if n in HELP else (0, 0, 0))
+        sw = scales.get(n, (0.001, 0.001, 0.001) if n in HELP else (1, 1, 1))
         Rw = Euler([math.radians(a) for a in r], "XYZ").to_matrix()
         p.rotation_quaternion = (RB[n].inverted() @ Rw @ RB[n]).to_quaternion()
         p.location = RB[n].inverted() @ Vector(l)
@@ -306,25 +348,49 @@ shot("Death", [(1, *rest),
     (110, slump(1.0), {}, dict(Sq(1.7, 0.03), **P(1.15))),
     (122, slump(1.0), {}, dict(Sq(1.7, 0.001), **P(1.15)))])
 
-# ---- Spawn: a blood puddle swells, a blood blob about his height wells up out of it (he is hidden inside),
-#      then the blood flows down and drains into the puddle, revealing him standing.
-G = lambda x, y, z: {"Goo": (x, y, z)}
-HID = Sq(0.001, 0.001)
-shot("Spawn", [
-    (1,   {}, {}, dict(HID, **P(0.05))),
-    (14,  {}, {}, dict(HID, **P(0.9))),
-    (22,  {}, {}, dict(HID, **P(1.15), **G(0.9, 0.9, 0.03))),                        # the puddle swells into a low mound
-    (38,  {}, {}, dict(HID, **P(1.12), **G(0.95, 0.95, 0.4))),                       # the mound climbs, drawing blood in from the puddle
-    (52,  {}, {}, dict(HID, **P(1.1), **G(0.92, 0.92, 0.8))),
-    (64,  {}, {}, dict(HID, **P(1.08), **G(0.97, 0.97, 1.02))),
-    (66,  {}, {}, dict(HID, **P(1.08), **G(0.97, 0.97, 1.02))),
-    (68,  slump(0.35), {}, dict(Sq(1, 1), **P(1.08), **G(1.0, 1.0, 1.0))),           # body is now inside the blob
-    (80,  slump(0.35), {}, dict(Sq(1, 1), **P(1.1), **G(0.97, 0.97, 1.04))),         # wobble
-    (98,  slump(0.3), {}, dict(Sq(1, 1), **P(1.12), **G(1.0, 1.0, 0.62))),           # blood starts flowing back down into the puddle
-    (116, slump(0.15), {}, dict(Sq(1, 1), **P(1.18), **G(1.05, 1.05, 0.24))),
-    (132, {}, {}, dict(Sq(1, 1), **P(1.2), **G(1.1, 1.1, 0.05))),
-    (142, {}, {}, dict(Sq(1, 1), **P(1.2), **G(1.13, 1.13, 0.001))),                  # fully drained: he stands in the puddle
-    (160, {}, {}, dict(Sq(1, 1), **P(0.001)))])
+# ---- Spawn: the puddle swells into a mound that climbs into a tapered blood blob about his height (he is hidden inside);
+#      then the level falls, the top thins and runs, the base bulges and pools, streaks run down his body, he is revealed.
+SP = [  # frame, rise q, drain p, width w, taper, body shown, puddle size, slump
+    (1, 0.03, 0, 0.9, 0.0, 0, 0.05, 0), (14, 0.03, 0, 0.9, 0.0, 0, 0.9, 0), (22, 0.03, 0, 0.9, 0.0, 0, 1.15, 0),
+    (38, 0.4, 0, 0.95, 0.4, 0, 1.12, 0), (52, 0.8, 0, 0.92, 0.5, 0, 1.1, 0), (64, 1.02, 0, 0.97, 0.5, 0, 1.08, 0),
+    (68, 1.0, 0, 1.0, 0.5, 1, 1.08, 0.35), (80, 1.04, 0, 0.97, 0.5, 1, 1.1, 0.35),
+    (98, 1.0, 0.25, 1.0, 0.5, 1, 1.12, 0.3), (116, 1.0, 0.55, 1.05, 0.5, 1, 1.18, 0.15),
+    (132, 1.0, 0.85, 1.1, 0.5, 1, 1.2, 0), (142, 1.0, 1.0, 1.13, 0.5, 1, 1.2, 0), (160, 1.0, 1.0, 1.13, 0.5, 1, 0.001, 0)]
+def sp_at(f):
+    for (f0, *a0), (f1, *a1) in zip(SP, SP[1:]):
+        if f0 <= f <= f1:
+            u = (f - f0) / (f1 - f0); return [x + (y - x) * u for x, y in zip(a0, a1)]
+    return SP[-1][1:]
+def goo_pose(f):
+    q, p, w, tip, body, pud, sl = sp_at(f)
+    hidden = f <= 14 or f >= 144
+    sc, lc = {}, {}
+    for i in range(GOO_N):
+        u = i / (GOO_N - 1); h = i * GOO_H / (GOO_N - 1)
+        lf = (1 - p) ** 1.5                                           # the blood level falls fast at first, then slowly (viscous)
+        Z = h * q * lf
+        s_xy = w * (1 - tip * u * 0.5 * (1 - min(q, 1)) ) * (1 + 0.22 * p * (1 - u)) * max(0.03, 1 - 1.3 * p * u ** 1.3)   # top thins and runs, base bulges
+        s_xy *= 1 + 0.03 * math.sin(f * 0.35 + i * 1.7) * (1 - p)                                                          # slosh
+        if hidden: s_xy, Z = 0.001, 0.0
+        sc["Goo%d" % i] = (s_xy, s_xy, 1.0); lc["Goo%d" % i] = (0, 0, Z - h)
+    return sc, lc, body, pud, sl
+def drip_pose(f):
+    sc, lc = {}, {}
+    for k, (x, y, zt, f0) in enumerate(DRIPS):
+        tau = (f - f0) / 40.0
+        if tau <= 0 or tau >= 1: sc["Drip%d" % k] = (0.001, 0.001, 0.001); continue
+        grow = min(1, tau / 0.25); fall = max(0, (tau - 0.25) / 0.65); fall = fall * fall * (3 - 2 * fall)
+        sz = grow * (1 - 0.55 * fall); 
+        sc["Drip%d" % k] = (1.0, 1.0, max(0.001, sz)) if tau < 0.93 else (0.001, 0.001, 0.001)
+        lc["Drip%d" % k] = (0, 0, -(zt - 0.3) * fall)
+    return sc, lc
+new_action("Spawn")
+for f in list(range(1, 160, 2)) + [160]:
+    gs, gl, body, pud, sl = goo_pose(f); ds, dl = drip_pose(f)
+    sc = {"Root": (max(0.001, body),) * 3, "Puddle": (pud, pud, pud)}; sc.update(gs); sc.update(ds)
+    lc = dict(gl); lc.update(dl)
+    key(f, slump(sl), lc, sc)
+bpy.context.scene.frame_start, bpy.context.scene.frame_end = 1, 160
 
 bpy.ops.object.mode_set(mode="OBJECT")
 print("actions:", [a.name for a in bpy.data.actions])
