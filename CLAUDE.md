@@ -17,7 +17,10 @@ Your job is to **plan, decide, and check short results**. Everything else goes t
 | Many generations | one `tools/batch.py` job file | the summary lines |
 | Images, sprites, 3D | ComfyUI via `tools/comfy_run.py` | saved file paths |
 
+| Sound effects, ambience | Stable Audio Open via `tools/make_sounds_ai.py` (ComfyUI `workflows/audio_sfx.json`) | file names only |
+
 Rules:
+- **Always use a specialised local AI when one exists that runs on this hardware (8 GB VRAM)** — audio, animation, image, 3D, vision, text, anything. If no suitable model is installed, search for one (Hugging Face, ComfyUI nodes), download it, and add it to the table above. Never hand-synthesise or hand-write what a specialised local model does better, and never use cloud generation (e.g. `generate_audio`, `generate_image`) unless Andrew asks.
 - Before doing any task yourself, ask: can a local model draft it? If yes, delegate and review.
 - Write short specs (5-15 lines), not long prompts. Reuse spec files in `design/specs/`.
 - Code loop: spec → `code_draft.py` → refresh/compile via Unity MCP → if errors, save only the errors to `scratch/errors.txt` and run `code_draft.py --fix` (up to 3 rounds) → only then step in yourself, and fix just the broken part.
