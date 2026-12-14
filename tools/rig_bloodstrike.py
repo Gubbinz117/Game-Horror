@@ -101,6 +101,70 @@ print("weighted groups:", len(vg), "unweighted bones:", empty)
 unw = sum(1 for v in mesh.data.vertices if not any(g.weight > 0.001 for g in v.groups))
 print("vertices with no weight:", unw, "of", len(mesh.data.vertices))
 
+# ---------- head appendages: the thin hanging drips AND the curled tendrils around the heads are meant to be blood, not solid
+# shapes. They are found by THICKNESS (a ray cast inward through the surface: head/neck are thick, tendrils and drips are thin)
+# and collapsed into the skin underneath. Their old positions go to scratch/head_appendages.json so flowing blood can start there.
+import os, json, bmesh as _bm
+from mathutils.bvhtree import BVHTree
+from mathutils import kdtree
+def head_appendages(apply, thin=0.11, near_r=(1.05, 2.3)):
+    bm = _bm.new(); bm.from_mesh(mesh.data); bm.verts.ensure_lookup_table(); bm.normal_update(); dl = bm.verts.layers.deform.verify()
+    tree = BVHTree.FromBMesh(bm)
+    heads = {}
+    for head in ("HeadL", "HeadR"):
+        gi = mesh.vertex_groups[head].index
+        hv = [v for v in bm.verts if v[dl].get(gi, 0) > 0.5]
+        xs = sorted(v.co.x for v in hv); ys = sorted(v.co.y for v in hv); zs = sorted(v.co.z for v in hv)
+        c = Vector((xs[len(xs) // 2], ys[len(ys) // 2], zs[len(zs) // 2]))
+        d = sorted((v.co - c).length for v in hv); heads[head] = (c, d[int(len(d) * 0.8)])
+    def thickness(v):
+        n = v.normal
+        if n.length < 1e-6: return 9.0
+        hit = tree.ray_cast(v.co - n * 1e-3, -n, 0.5)
+        return hit[3] if hit[0] is not None else 9.0
+    owner = {}
+    for v in bm.verts:                                            # which head a vertex belongs to (nearest in head radii), if within range
+        best = min(heads.items(), key=lambda kv: (v.co - kv[1][0]).length / kv[1][1])
+        rr = (v.co - best[1][0]).length / best[1][1]
+        if near_r[0] < rr < near_r[1]: owner[v] = best[0]
+    thin_set = {v for v in owner if thickness(v) < thin}
+    seen, comps = set(), []
+    for v in thin_set:
+        if v in seen: continue
+        comp = []; stack = [v]; seen.add(v)
+        while stack:
+            u = stack.pop(); comp.append(u)
+            for e in u.link_edges:
+                w = e.other_vert(u)
+                if w in thin_set and w not in seen: seen.add(w); stack.append(w)
+        comps.append(comp)
+    comps = [c_ for c_ in comps if len(c_) >= 6]
+    comps.sort(key=len, reverse=True)
+    report = []
+    print("  thin (< %.0f cm) clusters near the heads: %d" % (thin * 100, len(comps)))
+    for comp in comps:
+        head = owner[comp[0]]; c, R = heads[head]
+        reach = max((v.co - c).length for v in comp) / R
+        tip = max(comp, key=lambda v: (v.co - c).length).co; lowest = min(comp, key=lambda v: v.co.z).co
+        print("     %s cluster verts=%4d reach=%.2f x R  tipDrop=%.2f x R" % (head, len(comp), reach, (c.z - lowest.z) / R))
+        report.append({"head": head, "verts": len(comp), "reach": round(reach, 2), "tip": [round(x, 3) for x in tip], "lowest": [round(x, 3) for x in lowest],
+                       "centre": [round(x, 3) for x in c], "radius": round(R, 3)})
+    total = 0
+    if apply and comps:
+        kd = kdtree.KDTree(len(bm.verts)); allthin = {v for comp in comps for v in comp}
+        for v in bm.verts:
+            if v not in allthin: kd.insert(v.co, v.index)
+        kd.balance()
+        for v in allthin:
+            co, idx, dist = kd.find(v.co); v.co = co.copy(); total += 1      # collapse onto the nearest solid skin
+        bm.to_mesh(mesh.data); mesh.data.update()
+    bm.free(); print("  appendages: %d clusters, collapsed verts: %d" % (len(report), total))
+    out = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(dst)), "..", "..", "..", "..", "scratch"))
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, "head_appendages.json"), "w") as f: json.dump(report, f, indent=1)
+print("head appendage analysis:")
+head_appendages(os.environ.get("STRANDS", "apply") == "apply")
+
 # ---------- blood puddle (own bone, hidden unless Death/Spawn scale it up)
 def make_puddle():
     random.seed(7); ph = [random.random() * 6.28 for _ in range(4)]
@@ -255,14 +319,15 @@ def gait(amp, lean, bob, arm):
                 {"Pelvis": (0, 0, bob * abs(S(t)) - bob / 2)})
     return fn
 
-def planted(t, cfg):
+def planted(t, cfg, zs=None):
     """Planted-foot walk. Each ankle is placed on the floor and slides back at exactly the ground speed (no scuffing);
     a 2-bone IK (thigh + lower leg) finds the hip/knee angles; the hips dip on foot-strike and rise over the planted leg."""
     ph = t / (2 * PI)
-    L1, L2, AH, HIP0 = 0.40, 0.32, 0.165, 0.96          # thigh, lower leg, ankle height on the floor, rest hip height (m)
+    L1, L2, AH, HIP0 = 0.40, 0.32, 0.24, 0.96     # (the toe bone sits 7.5 cm above the sole, so a flat foot has its ankle at 0.24)          # thigh, lower leg, ankle height on the floor, rest hip height (m)
     Z0, Z1, LIFT, DUTY, LEAN, HIP, BOB, NECK, ARM = cfg      # foot lands AHEAD of the hip and never trails far behind
+    ZS = zs or {}
     smooth = lambda u: u * u * (3 - 2 * u)
-    def leg(phi):                                       # -> ankle (z, y) relative to ground/hip-origin, lift 0..1, push-off 0..1
+    def leg(phi, Z0, Z1):                                       # -> ankle (z, y) relative to ground/hip-origin, lift 0..1, push-off 0..1
         phi %= 1.0
         sw = 1 - DUTY
         if phi < sw:                                    # swing: peel off, rise, carry forward, set down
@@ -273,7 +338,7 @@ def planted(t, cfg):
     bob = BOB * Cs(4 * PI * (ph - (MID - 0.5)))             # peaks over each planted leg, lowest at foot-strike
     hip = HIP + bob
     def solve(pre, phi):
-        (z, y), l, po = leg(phi)
+        (z, y), l, po = leg(phi, *ZS.get(pre, (Z0, Z1)))
         dy = y - hip; d = min(math.hypot(z, dy), (L1 + L2) * 0.985)
         k = math.acos(max(-1, min(1, (d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2))))          # knee fold
         a1 = math.atan2(z, -dy) + math.atan2(L2 * math.sin(k), L1 + L2 * math.cos(k))        # hip swing
@@ -290,9 +355,16 @@ def planted(t, cfg):
     rots.update(solve("A", ph)); rots.update(solve("B", ph + 0.5))
     return rots, {"Pelvis": (0.035 * S(2 * PI * (ph - (MID - 0.25))), 0, hip - HIP0)}
 #            Z0 (ahead)  Z1 (behind)  lift  duty  lean  hip   bob   neck  arm
-WALK_CFG = (0.38, -0.12, 0.17, 0.60, 12, 0.76, 0.040, 8, 5)       # 2.0 s cycle -> 0.42 m/s
-RUN_CFG = (0.42, -0.25, 0.22, 0.50, 20, 0.70, 0.050, 10, 12)      # 1.0 s cycle, same planted-foot weight -> 1.34 m/s
+WALK_CFG = (0.38, -0.12, 0.17, 0.60, 12, 0.835, 0.040, 8, 5)       # 2.0 s cycle -> 0.42 m/s
+RUN_CFG = (0.42, -0.25, 0.22, 0.50, 20, 0.775, 0.050, 10, 12)      # 1.0 s cycle, same planted-foot weight -> 1.34 m/s
+BACK_CFG = (0.38, -0.12, 0.15, 0.60, 5, 0.835, 0.035, 2, 4)        # the walk played backwards: foot lands behind, slides forward under him
+TURN_CFG = (0, 0, 0.11, 0.60, 0, 0.875, 0.02, 0, 2)                # pivot on the spot, 80 deg/s: feet sweep in opposite directions
+TURN_R = {"B": (-0.27, 0.27), "A": (0.27, -0.27)}                 # (leg A is his left, leg B his right)
+TURN_L = {"A": (-0.27, 0.27), "B": (0.27, -0.27)}
 loop("Walk", 60, lambda t: planted(t, WALK_CFG), step=2)
+loop("WalkBack", 60, lambda t: planted(2 * PI - t, BACK_CFG), step=2)
+loop("TurnR", 24, lambda t: planted(t, TURN_CFG, TURN_R), step=2)
+loop("TurnL", 24, lambda t: planted(t, TURN_CFG, TURN_L), step=2)
 loop("Run", 30, lambda t: planted(t, RUN_CFG), step=2)
 
 # ---- one-shot helper
@@ -302,8 +374,54 @@ def shot(name, pose_list, last_hold=0):
     bpy.context.scene.frame_start = 1; bpy.context.scene.frame_end = pose_list[-1][0]
 
 rest = ({}, {})
+
+def interp_pose(pl, f):
+    """Smoothly interpolate the key poses (frame, rots, locs) at frame f."""
+    i = len(pl) - 2
+    for j in range(len(pl) - 1):
+        if pl[j][0] <= f <= pl[j + 1][0]: i = j; break
+    f0, f1 = pl[i][0], pl[i + 1][0]; u = min(1.0, max(0.0, (f - f0) / (f1 - f0) if f1 > f0 else 1.0)); u = u * u * (3 - 2 * u)
+    out = []
+    for k in (1, 2):
+        a, b = pl[i][k], pl[i + 1][k]; d = {}
+        for n in set(a) | set(b):
+            va, vb = a.get(n, (0, 0, 0)), b.get(n, (0, 0, 0)); d[n] = tuple(x + (y - x) * u for x, y in zip(va, vb))
+        out.append(d)
+    return out
+
+def table(tb, f):
+    """(frame, dz, lift) rows -> linearly interpolated (dz, lift) at frame f"""
+    if not tb: return 0.0, 0.0
+    if f <= tb[0][0]: return tb[0][1], tb[0][2]
+    for (f0, z0, l0), (f1, z1, l1) in zip(tb, tb[1:]):
+        if f0 <= f <= f1:
+            u = (f - f0) / (f1 - f0); u = u * u * (3 - 2 * u); return z0 + (z1 - z0) * u, l0 + (l1 - l0) * u
+    return tb[-1][1], tb[-1][2]
+
+def pin_legs(rots, locs, f, steps):
+    """Keep both feet planted at their rest spots on the floor (or following the step table) while the pelvis moves/leans."""
+    L1, L2, AH0, HIP0 = 0.40, 0.32, 0.24, 0.96
+    tilt = rots.get("Pelvis", (0, 0, 0))[0]
+    fwd = -locs.get("Pelvis", (0, 0, 0))[1]; vert = min(0.0, locs.get("Pelvis", (0, 0, 0))[2])
+    for pre in ("A", "B"):
+        dz, lift = table((steps or {}).get(pre), f)
+        z = dz - fwd; dy = (AH0 + lift) - (HIP0 + vert)
+        d = min(math.hypot(z, dy), (L1 + L2) * 0.985)
+        k = math.acos(max(-1, min(1, (d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2))))
+        a1 = math.atan2(z, -dy) + math.atan2(L2 * math.sin(k), L1 + L2 * math.cos(k)); a1d, kd = math.degrees(a1), math.degrees(k)
+        rots["Thigh" + pre] = (-a1d - tilt, 0, 0); rots["Shin" + pre] = (1.3 * kd, 0, 0); rots["Pastern" + pre] = (-0.3 * kd, 0, 0)
+        rots["Foot" + pre] = (a1d - kd - 8 * min(1, lift * 10), 0, 0); rots["Toe" + pre] = (0, 0, 0)
+
+def pinned(name, pose_list, steps=None):
+    """Like shot(), but sampled every 2 frames with the feet pinned to the floor."""
+    new_action(name); last = pose_list[-1][0]
+    for f in list(range(1, last, 2)) + [last]:
+        rots, locs = interp_pose(pose_list, f); rots, locs = dict(rots), dict(locs)
+        pin_legs(rots, locs, f, steps); key(f, rots, locs)
+    bpy.context.scene.frame_start = 1; bpy.context.scene.frame_end = last
+
 # ---- Attack: wind up, lunge, double-headed bite, swipe, recover
-shot("Attack", [
+pinned("Attack", [
     (1, *rest),
     (10, {"Pelvis": (-12, 0, 0), "NeckL1": (-14, 0, 0), "NeckR1": (-14, 0, 0), "HeadL": (-30, 0, -8), "HeadR": (-30, 0, 8),
           "Arm1": (0, 0, 40), "Hand": (0, 0, 30), "ThighA": (-8, 0, 0), "ThighB": (8, 0, 0)}, {"Pelvis": (0, 0.06, -0.03)}),
@@ -316,19 +434,20 @@ shot("Attack", [
           "NeckL1": (6, 0, 0), "HeadL": (-10, 0, 10), "Arm1": (0, 0, -55), "Hand": (0, 0, -25),
           "ThighA": (18, 0, 0), "ThighB": (-12, 0, 0)}, {"Pelvis": (0, -0.30, -0.06)}),
     (32, {"Pelvis": (12, 0, 0), "NeckL1": (-4, 0, 0), "NeckR1": (6, 0, 0), "HeadL": (6, 0, 4), "HeadR": (10, 0, -4)}, {"Pelvis": (0, -0.1, 0)}),
-    (48, *rest)])
+    (48, *rest)],
+    steps={"A": [(1, 0, 0), (10, 0, 0), (14, 0.10, 0.10), (18, 0.28, 0.0), (36, 0.28, 0.0), (42, 0.14, 0.08), (48, 0, 0)]})   # left foot steps into the lunge
 
 # ---- Roar: rear back, both heads thrown up and shaking
 def roar_pose(shake):
     return {"Pelvis": (-16, 0, 0), "NeckL1": (-16, 0, 0), "NeckR1": (-16, 0, 0), "NeckL2": (-10, 0, 0), "NeckR2": (-10, 0, 0),
             "HeadL": (-38, 0, 12 * shake), "HeadR": (-38, 0, -12 * shake), "Arm1": (0, 0, 55), "Hand": (0, 0, 35 * shake),
             "ThighA": (-6, 0, 0), "ThighB": (6, 0, 0)}
-shot("Roar", [(1, *rest), (12, roar_pose(0), {"Pelvis": (0, 0.05, 0.04)})] +
+pinned("Roar", [(1, *rest), (12, roar_pose(0), {"Pelvis": (0, 0.05, 0.04)})] +
      [(12 + 4 * i, roar_pose(1 if i % 2 else -1), {"Pelvis": (0, 0.05, 0.04)}) for i in range(1, 9)] +
      [(54, roar_pose(0), {"Pelvis": (0, 0.05, 0.04)}), (70, *rest)])
 
 # ---- Hit reaction
-shot("Hit", [(1, *rest),
+pinned("Hit", [(1, *rest),
              (5, {"Pelvis": (-14, 0, 4), "NeckL1": (-10, 0, 0), "NeckR1": (-10, 0, 0), "HeadL": (-22, 0, 14), "HeadR": (-22, 0, -14),
                   "Arm1": (0, 0, 25)}, {"Pelvis": (0, 0.14, 0)}),
              (12, {"Pelvis": (-6, 0, 2), "HeadL": (-8, 0, 5), "HeadR": (-8, 0, -5)}, {"Pelvis": (0, 0.05, 0)}),
