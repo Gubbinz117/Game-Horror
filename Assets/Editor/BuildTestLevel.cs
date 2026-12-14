@@ -114,6 +114,8 @@ public static class BuildTestLevel
     {
         string p = "Assets/Art/Materials/" + name + ".mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(p);
         if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, p); }
+        var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/Level/" + name.Replace("Floor_", "").ToLower() + ".png");
+        if (tex != null) { m.SetTexture("_BaseMap", tex); col = Color.Lerp(Color.white, col, 0.0f) * new Color(0.55f, 0.55f, 0.55f); }
         m.SetColor("_BaseColor", col); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Metallic", metal); EditorUtility.SetDirty(m); return m;
     }
 
