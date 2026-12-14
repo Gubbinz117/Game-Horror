@@ -12,6 +12,7 @@ public class BloodSurface : MonoBehaviour
     [Tooltip("Wetness shine multiplier.")] public float gloss = 1f;
     [Tooltip("Drying speed multiplier (carpet soaks and dulls fast).")] public float dryRate = 1f;
 
+    public void ApplyPreset(Preset p) { preset = p; Apply(); }
     void OnValidate() => Apply();
     void Reset() => Apply();
 

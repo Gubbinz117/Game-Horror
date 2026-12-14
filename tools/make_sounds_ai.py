@@ -10,6 +10,7 @@ S = {  # name: (seconds, prompt)
  "hit": (1.0, "dull wet flesh impact, heavy thud and squelch, creature pain grunt, low"),
  "attack_swing": (1.0, "heavy fleshy limb whoosh with a wet slap, low, creature attack"),
  "spawn": (5.0, "thick blood and flesh bubbling and slithering, wet squelching gurgles rising, horror creature forming from a pool of blood"),
+ "ambience_drone": (20.0, "dark horror ambience, very low deep rumbling drone, distant slow creaks and wet dripping in an empty abandoned building, ominous, sparse, no melody"),
  "death": (5.0, "creature dying, long low wet gurgling groan fading, flesh melting into liquid, slimy collapse"),
 }
 os.makedirs("scratch/audio_ai", exist_ok=True)
