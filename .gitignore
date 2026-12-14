@@ -38,3 +38,4 @@ sysinfo.txt
 *.gguf
 __pycache__/
 # <<< GameForge <<<
+/Captures/
