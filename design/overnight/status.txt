@@ -1,0 +1,5 @@
+[  0.0 min] overnight run started
+[  0.0 min] == stage: monster variants
+[  0.0 min] overnight run started
+[  0.0 min] == stage: monster variants
+[  0.1 min] ref hookcoil_gaunt: ok
