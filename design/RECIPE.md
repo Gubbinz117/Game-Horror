@@ -1,0 +1,14 @@
+# Drawing → monster recipe (as done for Bloodstrike)
+
+GPU rule: one job at a time (ComfyUI *or* Ollama). Generate into `scratch/`, promote into `Assets/`.
+
+1. **Concept/reference** – skill `reference-art`, `tools/comfy_run.py` (SDXL). Clean, front-facing, plain background. Source drawing lives in `design/source/`.
+2. **Image → 3D** – skill `model-3d`, TRELLIS 2 via `tools/comfy_run.py`. Check: silhouette, two heads, eyes. Pitfall: thin tendrils/teeth come out fused or spiky.
+3. **Blender cleanup** – `tools/mesh_clean.py`, `tools/bloodstrike_retouch.py`, `tools/bloodstrike_posmap.py`. Output `Assets/Art/Models/<name>/<name>.fbx` + texture. Pitfall: GLB→Blender axes (Y-up→Z-up); floor is not at 0.
+4. **Rig + clips (scripted)** – `/opt/blender/blender -b -P tools/rig_bloodstrike.py -- --in <name>.fbx --out <name>_rigged.fbx`. Builds bones, auto-weights, clips (Idle Walk Run WalkBack TurnL TurnR Attack Roar Hit Death Spawn), then collapses thin head appendages (tendrils/drips) into the skin (positions saved to `scratch/head_appendages.json`). Check printed "vertices with no weight: 0". Pitfalls: helper bones (Puddle, Goo*) must be `use_deform=False` during auto-weights or they steal weights; the toe bone sits ~7.5 cm above the sole (plant the sole, not the bone); `key()` locs index 1 = forward/back, 2 = vertical.
+5. **Unity import** – refresh via MCP, force reimport. Importer: Generic rig, avatar from this model, materials None, `isReadable` on, strip `Armature|` from clip names, loop flags on Idle/Walk/Run/WalkBack/TurnL/TurnR. Pitfall: "Import Error Code:(4)" = timestamp problem, force `ImportAsset(ForceUpdate)`.
+6. **Prefab + controller** – `Assets/Prefabs/Bloodstrike.prefab`, `Assets/Animation/Bloodstrike.controller` (params Speed, Attack, Roar, Hit, Dead, Back, Turn; blend tree thresholds 0/1/2.5 – don't set min/max thresholds afterwards, it re-spreads them). Add `BloodDrips` (particle emitters + stains), `HeadLook`, `BloodstrikeAudio`.
+7. **Blood world** – `BloodStains` (needs `Assets/Resources/BloodStain.mat`, URP Lit, alpha blend, premultiply OFF or you get boxes around stains), `BloodSurface` on floors (Stone/Wood/Carpet/Metal) controls footprint visibility, gloss, drying.
+8. **Test scene** – `Assets/Scenes/BloodstrikeTest.unity`, `BloodstrikeDemo` (W/S walk, A/D turn, Shift run, Space attack, R roar, H hit, K die/revive). Camera is fixed by default.
+9. **Sound (all local)** – `/data/venv/bin/python tools/make_sounds.py <dir>` synthesizes wet steps, drips, breathing loop, roar, hit, swing, spawn, death with numpy. Import to `Assets/Audio/Bloodstrike/`. Do not use cloud audio.
+10. **Verify** – numbers beat screenshots (screenshots of sampled poses go stale): read bone heights/speeds with `execute_code`; read only console errors. Only stop Play mode if you started it.

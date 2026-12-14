@@ -74,6 +74,7 @@ public class BloodStains : MonoBehaviour
 
     void Update()
     {
+        if (pool == null) return;                       // script reload during Play clears non-serialized fields
         // fade-ins (e.g. the spawn pool) run every frame; ageing is spread over frames
         for (int i = 0; i < Capacity; i++)
         {
