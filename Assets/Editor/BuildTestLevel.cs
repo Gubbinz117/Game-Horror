@@ -76,7 +76,7 @@ public static class BuildTestLevel
         cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; cam.nearClipPlane = 0.05f; cam.farClipPlane = 60f; cam.fieldOfView = 70f;
         camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
         camGo.transform.SetParent(pl.transform); camGo.transform.localPosition = new Vector3(0, 1.6f, 0);
-        pl.AddComponent<FirstPersonPlayer>();
+        pl.AddComponent<FirstPersonPlayer>(); pl.AddComponent<HeartbeatAudio>();
 
         // monster
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Bloodstrike.prefab");
