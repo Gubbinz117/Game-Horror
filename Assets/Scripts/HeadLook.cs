@@ -11,7 +11,8 @@ public class HeadLook : MonoBehaviour
     [SerializeField] float maxYaw = 60f;
 
     Animator animator;
-    Transform headL, neckL, headR, neckR;
+    Transform headL, neckL, headR, neckR, neck1L, neck1R;
+    int peekHead; float peekSide, peekUntil, peekAmt;
     float yawL, yawR, pitchR, weight = 1f;
     float glanceUntil, nextGlance;
     float seedA, seedB;
@@ -23,6 +24,7 @@ public class HeadLook : MonoBehaviour
         {
             if (t.name == "HeadL") headL = t; else if (t.name == "NeckL2") neckL = t;
             else if (t.name == "HeadR") headR = t; else if (t.name == "NeckR2") neckR = t;
+            else if (t.name == "NeckL1") neck1L = t; else if (t.name == "NeckR1") neck1R = t;
         }
         seedA = Random.value * 50f; seedB = Random.value * 50f;
         nextGlance = Time.time + Random.Range(3f, 7f);
@@ -57,9 +59,25 @@ public class HeadLook : MonoBehaviour
         yawR = Mathf.Lerp(yawR, wantR, 1f - Exp(glancing ? 6f : 1.5f));
         pitchR = Mathf.Lerp(pitchR, 14f * (Mathf.PerlinNoise(Time.time * 0.3f, seedB + 9f) * 2f - 1f), 1f - Exp(2f));
 
-        Apply(neckL, headL, yawL * weight, 0f);
-        Apply(neckR, headR, yawR * weight, pitchR * weight);
+        // peek: the chosen head leans out round the corner (roll about his forward axis) while the other keeps doing its own thing
+        peekAmt = Mathf.MoveTowards(peekAmt, Time.time < peekUntil ? 1f : 0f, Time.deltaTime / 0.7f);
+        float ease = peekAmt * peekAmt * (3f - 2f * peekAmt);
+        float pyL = yawL * weight, pyR = yawR * weight;
+        if (peekHead == 0) pyL = Mathf.Lerp(pyL, peekSide * 35f, ease); else pyR = Mathf.Lerp(pyR, peekSide * 35f, ease);
+        if (ease > 0.001f)
+        {
+            Transform n1 = peekHead == 0 ? neck1L : neck1R, n2 = peekHead == 0 ? neckL : neckR;
+            float lean = -peekSide * ease;                                   // +angle about forward tips the top toward his left, so negate for a right lean
+            if (n1 != null) n1.rotation = Quaternion.AngleAxis(lean * 34f, transform.forward) * n1.rotation;
+            if (n2 != null) n2.rotation = Quaternion.AngleAxis(lean * 18f, transform.forward) * n2.rotation;
+        }
+        Apply(neckL, headL, pyL, 0f);
+        Apply(neckR, headR, pyR, pitchR * weight);
     }
+
+    /// <summary>Lean one head (0 = left, 1 = right) out sideways past a corner and look round it. side +1 = to his right.</summary>
+    public void Peek(int head, float side, float seconds) { peekHead = head; peekSide = side; peekUntil = Time.time + seconds; }
+    public void StopPeek() { peekUntil = 0f; }
 
     static float Exp(float rate) => Mathf.Exp(-rate * Time.deltaTime);
 

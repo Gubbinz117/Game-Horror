@@ -2,156 +2,75 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
+// First-person horror player: WASD, Shift sprint, mouse look, F flashlight (flickers when the monster is near), health.
 [RequireComponent(typeof(CharacterController))]
 public class FirstPersonPlayer : MonoBehaviour
 {
-    public static FirstPersonPlayer Instance { get; private set; }
+    public static FirstPersonPlayer Instance;
     public Camera cam;
-    public float walkSpeed = 1.8f;
-    public float sprintSpeed = 3.2f;
-    public float gravity = -20f;
-    public float mouseSensitivity = 0.1f;
-    public float headBobAmplitude = 0.03f;
-    public float flashlightRange = 16f;
-    public float flashlightSpotAngle = 60f;
-    public float flashlightIntensity = 6f;
-    public float flashlightFlickerIntensityMultiplier = 0.2f;
-    public float flashlightFlickerFrequencyMultiplier = 1f;
+    public float walkSpeed = 1.8f, sprintSpeed = 3.2f, gravity = -20f, lookSensitivity = 0.1f;
     public float health = 100f;
-    public float fear = 0f;
+    public float fear;                       // 0..1, written by MonsterAI
     public bool Dead { get; private set; }
+    public bool Sprinting { get; private set; }
+    public Vector3 Velocity { get; private set; }
 
-    private CharacterController controller;
-    private Vector3 moveDirection;
-    private Vector3 velocity;
-    private float yaw;
-    private float pitch;
-    private float headBob;
-    private Light flashlight;
-    private bool flashlightOn;
+    CharacterController cc; Light flashlight; bool lightOn = true;
+    float pitch, vy, bobT;
 
-    private void Awake()
+    void Awake()
     {
-        Instance = this;
-        controller = GetComponent<CharacterController>();
+        Instance = this; cc = GetComponent<CharacterController>();
+        if (cam == null) cam = GetComponentInChildren<Camera>();
         if (cam == null) cam = Camera.main;
-        cam.transform.localPosition = new Vector3(0, 1.6f, 0);
-        flashlight = cam.gameObject.AddComponent<Light>();
-        flashlight.type = LightType.Spot;
-        flashlight.range = flashlightRange;
-        flashlight.spotAngle = flashlightSpotAngle;
-        flashlight.intensity = flashlightIntensity;
-        flashlight.shadows = LightShadows.Soft;
-        flashlight.color = new Color(1, 0.95f, 0.85f);
-        flashlightOn = true;
+        var lg = new GameObject("Flashlight"); lg.transform.SetParent(cam.transform, false);
+        flashlight = lg.AddComponent<Light>(); flashlight.type = LightType.Spot; flashlight.range = 16f; flashlight.spotAngle = 60f;
+        flashlight.innerSpotAngle = 30f; flashlight.intensity = 6f; flashlight.shadows = LightShadows.Soft; flashlight.color = new Color(1f, 0.95f, 0.85f);
         Cursor.lockState = CursorLockMode.Locked;
     }
 
-    private void Start()
+    void Update()
     {
-        cam.transform.localPosition = new Vector3(0, 1.6f, 0);
-        Cursor.lockState = CursorLockMode.Locked;
+        var kb = Keyboard.current; var ms = Mouse.current; if (kb == null || ms == null) return;
+        if (Dead) { if (kb.rKey.wasPressedThisFrame) SceneManager.LoadScene(SceneManager.GetActiveScene().name); return; }
+
+        if (kb.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
+        if (ms.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
+        if (Cursor.lockState == CursorLockMode.Locked)
+        {
+            Vector2 d = ms.delta.ReadValue() * lookSensitivity;
+            transform.Rotate(0f, d.x, 0f, Space.World);
+            pitch = Mathf.Clamp(pitch - d.y, -80f, 80f);
+        }
+
+        float x = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f), z = (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f);
+        Vector3 wish = (transform.right * x + transform.forward * z); if (wish.sqrMagnitude > 1f) wish.Normalize();
+        Sprinting = kb.leftShiftKey.isPressed && z > 0f;
+        Vector3 v = wish * (Sprinting ? sprintSpeed : walkSpeed);
+        vy = cc.isGrounded ? -1f : vy + gravity * Time.deltaTime;
+        v.y = vy; cc.Move(v * Time.deltaTime); Velocity = new Vector3(v.x, 0f, v.z);
+
+        bobT += Velocity.magnitude * Time.deltaTime * 2.2f;
+        float bob = Velocity.sqrMagnitude > 0.01f ? Mathf.Sin(bobT * 2f) * 0.03f : 0f;
+        cam.transform.localPosition = Vector3.Lerp(cam.transform.localPosition, new Vector3(0f, 1.6f + bob, 0f), 12f * Time.deltaTime);
+        cam.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+
+        if (kb.fKey.wasPressedThisFrame) lightOn = !lightOn;
+        float k = 1f;
+        if (fear > 0.3f && Random.value < fear * 0.5f) k = Random.Range(0.05f, 0.8f);      // dread: the beam stutters
+        flashlight.enabled = lightOn; flashlight.intensity = 6f * k;
     }
 
-    private void Update()
-    {
-        if (Dead) return;
+    public void Hurt(float amount) { if (Dead) return; health = Mathf.Max(0f, health - amount); if (health <= 0f) { Dead = true; Cursor.lockState = CursorLockMode.None; } }
 
-        if (Keyboard.current.escapeKey.wasPressedThisFrame)
-        {
-            Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
-        }
-
-        if (Mouse.current.leftButton.wasPressedThisFrame)
-        {
-            Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
-        }
-
-        float moveHorizontal = Keyboard.current.aKey.isPressed ? -1f : (Keyboard.current.dKey.isPressed ? 1f : 0f);
-        float moveVertical = Keyboard.current.wKey.isPressed ? -1f : (Keyboard.current.sKey.isPressed ? 1f : 0f);
-        moveDirection = transform.right * moveHorizontal + transform.forward * moveVertical;
-        moveDirection.Normalize();
-
-        if (Keyboard.current.leftShiftKey.isPressed)
-        {
-            velocity = moveDirection * sprintSpeed;
-        }
-        else
-        {
-            velocity = moveDirection * walkSpeed;
-        }
-
-        if (velocity.magnitude > 0)
-        {
-            headBob = Mathf.Sin(Time.time * 2) * headBobAmplitude;
-            transform.localPosition = new Vector3(transform.localPosition.x, 1.6f + headBob, transform.localPosition.z);
-        }
-        else
-        {
-            transform.localPosition = new Vector3(transform.localPosition.x, 1.6f, transform.localPosition.z);
-        }
-
-        controller.Move(velocity * Time.deltaTime);
-
-        if (controller.isGrounded)
-        {
-            velocity.y = 0;
-        }
-        else
-        {
-            velocity.y += gravity * Time.deltaTime;
-        }
-
-        if (flashlightOn)
-        {
-            if (fear > 0.3f)
-            {
-                flashlight.intensity *= Random.Range(0.2f, 1f);
-            }
-            else
-            {
-                flashlight.intensity = flashlightIntensity;
-            }
-        }
-
-        if (Keyboard.current.fKey.wasPressedThisFrame)
-        {
-            flashlightOn = !flashlightOn;
-            flashlight.enabled = flashlightOn;
-        }
-    }
-
-    static GUIStyle RedStyle(TextAnchor a, int size)
-    {
-        var st = new GUIStyle(GUI.skin.label) { alignment = a, fontSize = size };
-        st.normal.textColor = Color.red; return st;
-    }
-
-    private void OnGUI()
+    static GUIStyle Style(TextAnchor a, int size) { var s = new GUIStyle(GUI.skin.label) { alignment = a, fontSize = size }; s.normal.textColor = new Color(0.8f, 0.05f, 0.05f); return s; }
+    void OnGUI()
     {
         if (Dead)
         {
-            GUI.Label(new Rect(Screen.width / 2 - 100, Screen.height / 2 - 20, 200, 40), "YOU DIED", RedStyle(TextAnchor.MiddleCenter, 24));
-            GUI.Label(new Rect(Screen.width / 2 - 100, Screen.height / 2, 200, 20), "Press R to restart", RedStyle(TextAnchor.MiddleCenter, 18));
-            if (Keyboard.current.rKey.wasPressedThisFrame)
-            {
-                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
-            }
+            GUI.Label(new Rect(0, Screen.height / 2 - 50, Screen.width, 60), "YOU DIED", Style(TextAnchor.MiddleCenter, 48));
+            GUI.Label(new Rect(0, Screen.height / 2 + 10, Screen.width, 30), "Press R to restart", Style(TextAnchor.MiddleCenter, 20));
         }
-
-        if (health < 100)
-        {
-            GUI.Label(new Rect(10, Screen.height - 30, 100, 20), "Health: " + health, RedStyle(TextAnchor.UpperLeft, 18));
-        }
-    }
-
-    public void Hurt(float amount)
-    {
-        health -= amount;
-        if (health <= 0)
-        {
-            health = 0;
-            Dead = true;
-        }
+        else if (health < 100f) GUI.Label(new Rect(14, Screen.height - 36, 200, 28), "Health " + Mathf.CeilToInt(health), Style(TextAnchor.MiddleLeft, 18));
     }
 }
