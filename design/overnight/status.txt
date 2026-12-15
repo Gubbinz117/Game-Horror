@@ -58,3 +58,19 @@
 [ 48.4 min] == stage done: props
 [  0.0 min] overnight run started
 [  0.0 min] == stage: level textures
+[  0.6 min] ref ceiling_tile_0: ok
+[  1.7 min] ref ceiling_tile_1: ok
+[  2.5 min] ref wall_concrete_0: ok
+[  3.1 min] ref wall_concrete_1: ok
+[  3.6 min] ref tile_bathroom_0: ok
+[  4.1 min] ref tile_bathroom_1: ok
+[  4.6 min] ref brick_dark_0: ok
+[  5.1 min] ref brick_dark_1: ok
+[  5.7 min] ref wood_rotten_0: ok
+[  6.2 min] ref wood_rotten_1: ok
+[  6.7 min] ref metal_rust_0: ok
+[  7.2 min] ref metal_rust_1: ok
+[  7.2 min] == stage done: level textures
+[  7.2 min] == stage: props
+[ 11.3 min] 3D door: ok
+[ 15.0 min] 3D crate: ok
