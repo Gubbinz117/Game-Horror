@@ -3,3 +3,13 @@
 [  0.0 min] overnight run started
 [  0.0 min] == stage: monster variants
 [  0.1 min] ref hookcoil_gaunt: ok
+[  1.4 min] 3D hookcoil_gaunt: ok
+[  2.2 min] ref hookcoil_armoured: ok
+[  4.1 min] 3D hookcoil_armoured: ok
+[  5.0 min] ref hookcoil_scorpion: ok
+[  6.1 min] 3D hookcoil_scorpion: ok
+[  7.0 min] ref hookcoil_flayed: ok
+[  8.4 min] 3D hookcoil_flayed: ok
+[  9.4 min] ref hookcoil_diseased: ok
+[ 10.8 min] 3D hookcoil_diseased: ok
+[ 11.8 min] ref crescentmaw_chitin: ok
