@@ -37,3 +37,23 @@
 [ 45.2 min] ref crate: ok
 [ 45.2 min] 3D crate: FAILED ": 2048, "step": 128}], "received_value": 768}}], "dependent_outputs": ["35"], "class_type": "Trellis2UpsampleStage"}}}
 
+[ 45.8 min] ref hospital_bed: ok
+[ 45.8 min] 3D hospital_bed: FAILED ": 2048, "step": 128}], "received_value": 768}}], "dependent_outputs": ["35"], "class_type": "Trellis2UpsampleStage"}}}
+
+[ 46.3 min] ref wardrobe: ok
+[ 46.3 min] 3D wardrobe: FAILED ": 2048, "step": 128}], "received_value": 768}}], "dependent_outputs": ["35"], "class_type": "Trellis2UpsampleStage"}}}
+
+[ 46.8 min] ref desk: ok
+[ 46.8 min] 3D desk: FAILED ": 2048, "step": 128}], "received_value": 768}}], "dependent_outputs": ["35"], "class_type": "Trellis2UpsampleStage"}}}
+
+[ 47.4 min] ref filing_cabinet: ok
+[ 47.4 min] 3D filing_cabinet: FAILED ": 2048, "step": 128}], "received_value": 768}}], "dependent_outputs": ["35"], "class_type": "Trellis2UpsampleStage"}}}
+
+[ 47.9 min] ref gurney: ok
+[ 47.9 min] 3D gurney: FAILED ": 2048, "step": 128}], "received_value": 768}}], "dependent_outputs": ["35"], "class_type": "Trellis2UpsampleStage"}}}
+
+[ 48.4 min] ref barrel: ok
+[ 48.4 min] 3D barrel: FAILED ": 2048, "step": 128}], "received_value": 768}}], "dependent_outputs": ["35"], "class_type": "Trellis2UpsampleStage"}}}
+
+[ 48.4 min] == stage done: props
+[ 48.4 min] ALL DONE
