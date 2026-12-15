@@ -74,3 +74,6 @@
 [  7.2 min] == stage: props
 [ 11.3 min] 3D door: ok
 [ 15.0 min] 3D crate: ok
+[ 16.7 min] 3D hospital_bed: ok
+[ 21.2 min] 3D wardrobe: ok
+[ 28.6 min] 3D desk: ok
