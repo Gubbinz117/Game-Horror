@@ -79,3 +79,6 @@
 [ 28.6 min] 3D desk: ok
 [ 42.3 min] 3D filing_cabinet: ok
 [ 44.9 min] 3D gurney: ok
+[ 47.8 min] 3D barrel: ok
+[ 48.0 min] == stage done: props
+[ 48.0 min] ALL DONE
