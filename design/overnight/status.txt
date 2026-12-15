@@ -19,3 +19,21 @@
 [ 22.0 min] ref crescentmaw_jaw: ok
 [ 26.9 min] 3D crescentmaw_jaw: ok
 [ 27.9 min] ref crescentmaw_bone: ok
+[ 32.2 min] 3D crescentmaw_bone: ok
+[ 33.1 min] ref crescentmaw_fungal: ok
+[ 36.8 min] 3D crescentmaw_fungal: ok
+[ 37.1 min] == stage done: monster variants
+[ 37.1 min] == stage: sounds
+[ 43.4 min] sounds generated: 0 already, 13 new
+[ 43.4 min] == stage done: sounds
+[ 43.4 min] == stage: level textures
+[ 44.2 min] ref ceiling_tile_0: ok
+[ 44.2 min] stage level textures crashed: ModuleNotFoundError("No module named 'PIL'")
+[ 44.2 min] == stage done: level textures
+[ 44.2 min] == stage: props
+[ 44.7 min] ref door: ok
+[ 44.7 min] 3D door: FAILED ": 2048, "step": 128}], "received_value": 768}}], "dependent_outputs": ["35"], "class_type": "Trellis2UpsampleStage"}}}
+
+[ 45.2 min] ref crate: ok
+[ 45.2 min] 3D crate: FAILED ": 2048, "step": 128}], "received_value": 768}}], "dependent_outputs": ["35"], "class_type": "Trellis2UpsampleStage"}}}
+
