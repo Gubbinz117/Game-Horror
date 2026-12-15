@@ -13,3 +13,9 @@
 [  9.4 min] ref hookcoil_diseased: ok
 [ 10.8 min] 3D hookcoil_diseased: ok
 [ 11.8 min] ref crescentmaw_chitin: ok
+[ 16.9 min] 3D crescentmaw_chitin: ok
+[ 17.9 min] ref crescentmaw_fleshy: ok
+[ 21.1 min] 3D crescentmaw_fleshy: ok
+[ 22.0 min] ref crescentmaw_jaw: ok
+[ 26.9 min] 3D crescentmaw_jaw: ok
+[ 27.9 min] ref crescentmaw_bone: ok
