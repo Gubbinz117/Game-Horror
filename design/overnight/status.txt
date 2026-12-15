@@ -56,4 +56,5 @@
 [ 48.4 min] 3D barrel: FAILED ": 2048, "step": 128}], "received_value": 768}}], "dependent_outputs": ["35"], "class_type": "Trellis2UpsampleStage"}}}
 
 [ 48.4 min] == stage done: props
-[ 48.4 min] ALL DONE
+[  0.0 min] overnight run started
+[  0.0 min] == stage: level textures
