@@ -1,7 +1,7 @@
 {
  "title": "Bloodstrike: progress gallery",
  "intro": "A running picture of the horror game: the monster, the level, and the next monsters coming through the pipeline. Updated as things change.",
- "updated": "2026-12-14 (Hookcoil and Crescentmaw rigged and playing in the level)",
+ "updated": "2026-12-15 (overnight design iterations)",
  "sections": [
   {
    "h": "Bloodstrike: from drawing to monster",
@@ -188,6 +188,98 @@
     [
      "crescentmaw_ingame_chase.png",
      "In the level: close behind you"
+    ]
+   ]
+  },
+  {
+   "h": "Design iterations: Hookcoil (5 takes on the drawing)",
+   "note": "Overnight restyles of the original drawing, each taken to 3D. Honest take: several lost the curled tail and the crawling pose, so the original reference is still the closest to the drawing.",
+   "items": [
+    [
+     "var_hookcoil_gaunt_ref.jpg",
+     "Gaunt: reference"
+    ],
+    [
+     "var_hookcoil_gaunt_turntable.gif",
+     "Gaunt: 3D turntable"
+    ],
+    [
+     "var_hookcoil_armoured_ref.jpg",
+     "Armoured: reference"
+    ],
+    [
+     "var_hookcoil_armoured_turntable.gif",
+     "Armoured: 3D turntable"
+    ],
+    [
+     "var_hookcoil_scorpion_ref.jpg",
+     "Scorpion: reference"
+    ],
+    [
+     "var_hookcoil_scorpion_turntable.gif",
+     "Scorpion: 3D turntable"
+    ],
+    [
+     "var_hookcoil_flayed_ref.jpg",
+     "Flayed: reference"
+    ],
+    [
+     "var_hookcoil_flayed_turntable.gif",
+     "Flayed: 3D turntable"
+    ],
+    [
+     "var_hookcoil_diseased_ref.jpg",
+     "Diseased: reference"
+    ],
+    [
+     "var_hookcoil_diseased_turntable.gif",
+     "Diseased: 3D turntable"
+    ]
+   ]
+  },
+  {
+   "h": "Design iterations: Crescentmaw (5 takes on the drawing)",
+   "note": "Overnight restyles of the original drawing, each taken to 3D. Big jaw, bone and fungal keep the shell plus crescent mouth best.",
+   "items": [
+    [
+     "var_crescentmaw_chitin_ref.jpg",
+     "Chitin: reference"
+    ],
+    [
+     "var_crescentmaw_chitin_turntable.gif",
+     "Chitin: 3D turntable"
+    ],
+    [
+     "var_crescentmaw_fleshy_ref.jpg",
+     "Fleshy: reference"
+    ],
+    [
+     "var_crescentmaw_fleshy_turntable.gif",
+     "Fleshy: 3D turntable"
+    ],
+    [
+     "var_crescentmaw_jaw_ref.jpg",
+     "Big jaw: reference"
+    ],
+    [
+     "var_crescentmaw_jaw_turntable.gif",
+     "Big jaw: 3D turntable"
+    ],
+    [
+     "var_crescentmaw_bone_ref.jpg",
+     "Bone: reference"
+    ],
+    [
+     "var_crescentmaw_bone_turntable.gif",
+     "Bone: 3D turntable"
+    ],
+    [
+     "var_crescentmaw_fungal_ref.jpg",
+     "Fungal: reference"
+    ],
+    [
+     "var_crescentmaw_fungal_turntable.gif",
+     "Fungal: 3D turntable"
     ]
    ]
   }
