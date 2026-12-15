@@ -77,3 +77,5 @@
 [ 16.7 min] 3D hospital_bed: ok
 [ 21.2 min] 3D wardrobe: ok
 [ 28.6 min] 3D desk: ok
+[ 42.3 min] 3D filing_cabinet: ok
+[ 44.9 min] 3D gurney: ok
